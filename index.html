@@ -1,0 +1,1655 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="用量" />
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+<title>用量面板</title>
+<style>
+  :root {
+    --bg:#fafafa; --surface:#fff; --text:#09090b; --muted:#71717a;
+    --line:#e4e4e7; --line-strong:#d4d4d8;
+    --primary:#18181b; --primary-text:#fafafa; --send:#2563eb;
+    --ok:#15803d; --ok-soft:#f0fdf4;
+    --warn:#b45309; --warn-soft:#fffbeb;
+    --danger:#b91c1c; --danger-soft:#fef2f2;
+    --r-card:12px; --r-control:8px; --r-pill:999px;
+    --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s6:24px; --s8:32px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:#09090b; --surface:#18181b; --text:#fafafa; --muted:#a1a1aa;
+      --line:#27272a; --line-strong:#3f3f46;
+      --primary:#fafafa; --primary-text:#18181b; --send:#3b82f6;
+      --ok:#4ade80; --ok-soft:#0f1f14;
+      --warn:#fbbf24; --warn-soft:#1f1a0b;
+      --danger:#f87171; --danger-soft:#201010;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
+    font-variant-numeric: tabular-nums;
+    padding: env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 64px);
+  }
+  header {
+    position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: var(--s2);
+    padding: calc(var(--s2) + env(safe-area-inset-top)) var(--s4) var(--s2);
+    margin-top: calc(-1 * env(safe-area-inset-top));
+    background: var(--bg); border-bottom: 1px solid var(--line);
+  }
+  header h1 { margin: 0; font-size: 16px; font-weight: 600; }
+  header .spacer { flex: 1; }
+
+  main { padding: var(--s4); max-width: 640px; margin: 0 auto; }
+  section.page { display: grid; gap: var(--s6); }
+  .lede { margin: 0; font-size: 14px; color: var(--muted); }
+
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: var(--s4); }
+  .card > h2 { font-size: 14px; font-weight: 600; margin: 0 0 var(--s3); }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); margin-bottom: var(--s3); }
+  .card-head h2 { font-size: 14px; font-weight: 600; margin: 0; }
+  .sub { font-size: 12px; color: var(--muted); font-weight: 400; }
+  .hint { margin: 0 0 var(--s3); font-size: 13px; color: var(--muted); }
+  .spaced { margin-top: var(--s3); }
+  .device-name { font-size: 16px; font-weight: 500; margin-bottom: var(--s1); }
+  .device-item { padding: var(--s3) 0; border-bottom: 1px solid var(--line); }
+  .device-item:last-child { border-bottom: 0; }
+  .device-actions { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s1); }
+
+  .hero-value { font-size: 32px; font-weight: 600; line-height: 1.1; }
+  .hero-sub { margin-top: var(--s1); font-size: 13px; color: var(--muted); }
+  .up { color: var(--warn); }
+  .down { color: var(--ok); }
+  .stat-list { margin-top: var(--s3); border-top: 1px solid var(--line); }
+  .stat-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s4); padding: var(--s2) 0; }
+  .stat-label { font-size: 13px; color: var(--muted); }
+  .stat-value { font-size: 14px; font-weight: 500; }
+
+  .alert { border: 1px solid var(--warn-soft); background: var(--warn-soft); color: var(--warn); border-radius: var(--r-control); padding: var(--s3); font-size: 13px; }
+  .alert b { display: block; margin-bottom: var(--s1); font-weight: 600; }
+
+  .segments { display: flex; gap: var(--s1); margin-bottom: var(--s3); }
+  .segments button { flex: 1; min-height: 44px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); border-radius: var(--r-control); font-size: 13px; font-weight: 500; font-family: inherit; }
+  .segments button.on { border-color: var(--text); color: var(--text); font-weight: 600; }
+  canvas { width: 100%; height: 160px; display: block; }
+
+  .group-label { font-size: 13px; color: var(--muted); margin-bottom: var(--s2); }
+  .analysis { display: grid; gap: var(--s6); }
+  .bar-row { display: grid; gap: var(--s1); padding: var(--s2) 0; }
+  .bar-top { display: flex; justify-content: space-between; gap: var(--s3); font-size: 13px; }
+  .bar-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar-figure { color: var(--muted); white-space: nowrap; }
+  .track { height: 4px; border-radius: var(--r-pill); background: var(--line); overflow: hidden; }
+  .fill { height: 100%; border-radius: var(--r-pill); background: var(--primary); }
+  .foot { margin: var(--s3) 0 0; font-size: 12px; color: var(--muted); }
+
+  .inline-field { display: flex; align-items: center; gap: var(--s2); font-size: 13px; color: var(--muted); }
+  .inline-field input { width: 96px; }
+
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
+  .actions > :only-child { grid-column: 1 / -1; }
+  .btn { min-height: 44px; padding: 0 var(--s3); border: 1px solid var(--line-strong); border-radius: var(--r-control); background: var(--surface); color: var(--text); font-size: 14px; font-weight: 500; font-family: inherit; }
+  .btn:disabled, .primary:disabled { opacity: .5; }
+  .btn.block { width: 100%; margin-top: var(--s3); }
+  .primary { width: 100%; min-height: 48px; margin-top: var(--s3); border: 0; border-radius: var(--r-control); padding: 0 var(--s4); background: var(--primary); color: var(--primary-text); font-size: 16px; font-weight: 600; font-family: inherit; }
+  .login .primary { margin-top: 0; }
+  .text-btn { min-height: 44px; padding: 0 var(--s2); border: 0; background: none; color: var(--muted); font-size: 13px; font-family: inherit; }
+  .text-btn:disabled { opacity: .5; }
+  .danger-text { color: var(--danger); }
+  .status { margin-top: var(--s3); padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--r-control); background: var(--bg); color: var(--muted); font-size: 13px; }
+  .status.ok { background: var(--ok-soft); border-color: var(--ok-soft); color: var(--ok); }
+  .status.fail { background: var(--danger-soft); border-color: var(--danger-soft); color: var(--danger); }
+
+  .badge { display: inline-flex; align-items: center; min-height: 24px; padding: 0 var(--s2); border-radius: var(--r-pill); font-size: 12px; font-weight: 500; }
+  .badge.ok { background: var(--ok-soft); color: var(--ok); }
+  .badge.pending { background: var(--bg); color: var(--muted); border: 1px solid var(--line-strong); }
+  .badge.fail { background: var(--danger-soft); color: var(--danger); }
+
+  .rows { display: grid; }
+  .row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: var(--s3); align-items: baseline; padding: var(--s3) 0; border-bottom: 1px solid var(--line); }
+  .row:last-child { border-bottom: 0; }
+  .row .what { min-width: 0; }
+  .row .day { font-size: 12px; color: var(--muted); }
+  .row .name { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .meta { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .cost { font-size: 14px; font-weight: 500; text-align: right; }
+  .row .cost.unpriced { font-size: 12px; font-weight: 400; color: var(--muted); }
+
+  .empty { font-size: 13px; color: var(--muted); background: var(--bg); border: 1px dashed var(--line-strong); border-radius: var(--r-control); padding: var(--s3); }
+
+  .login { max-width: 380px; margin: 8vh auto 0; display: grid; gap: var(--s3); }
+  .login h2 { font-size: 20px; font-weight: 600; margin: 0; }
+  .login p { margin: 0; color: var(--muted); font-size: 13px; }
+  .login-switch { justify-self: center; }
+  .field { margin-top: var(--s3); }
+  .card > .field:first-of-type { margin-top: 0; }
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: var(--s1); }
+  input, textarea, select {
+    width: 100%; padding: var(--s3); font-size: 16px; font-family: inherit; color: var(--text);
+    background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-control);
+  }
+  textarea { min-height: 96px; resize: vertical; }
+  input:focus, textarea:focus, select:focus { outline: 2px solid var(--text); outline-offset: -1px; }
+  .error { color: var(--danger); font-size: 13px; }
+  pre.result { margin: var(--s3) 0 0; padding: var(--s3); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-control); font: 12px/1.6 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; max-height: 320px; overflow: auto; }
+  .session-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2); padding: 0; margin: 0 0 var(--s4); list-style: none; }
+  .session-steps li { min-width: 0; padding-top: var(--s2); border-top: 2px solid var(--line); color: var(--muted); font-size: 12px; }
+  .session-steps li.current { border-color: var(--text); color: var(--text); font-weight: 600; }
+  .session-steps li.done { border-color: var(--line-strong); color: var(--text); }
+  .session-steps ~ section h3 { margin: 0 0 var(--s2); font-size: 16px; }
+  .session-meta { margin: 0 0 var(--s2); font-size: 12px; color: var(--muted); line-height: 1.7; overflow-wrap: anywhere; }
+  .session-choice { display: block; width: 100%; min-height: 44px; text-align: left; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: var(--r-control); padding: var(--s3); margin-top: var(--s2); font-family: inherit; }
+  .session-choice.on { border-color: var(--text); }
+  .choice-name { display: block; font-size: 14px; font-weight: 500; }
+  .choice-meta { display: block; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .session-consent { display: flex; align-items: flex-start; gap: var(--s2); color: var(--text); font-size: 13px; padding: var(--s2) 0; }
+  .session-consent input { width: 20px; height: 20px; flex: none; margin: 2px 0 0; }
+
+  .chat { display: grid; gap: var(--s2); margin-top: var(--s3); }
+  .msg { max-width: 88%; padding: var(--s2) var(--s3); border-radius: var(--r-card); font-size: 14px; white-space: pre-wrap; word-break: break-word; }
+  .msg.user { justify-self: end; background: var(--primary); color: var(--primary-text); }
+  .msg.assistant { justify-self: start; background: var(--bg); border: 1px solid var(--line); }
+  .composer { display: grid; gap: var(--s2); margin-top: var(--s2); }
+  .composer .primary { margin-top: 0; }
+
+  details.card > summary { display: flex; align-items: center; gap: var(--s2); min-height: 44px; font-size: 14px; font-weight: 600; cursor: pointer; list-style: none; }
+  details.card > summary::-webkit-details-marker { display: none; }
+  details.card > summary::after { content: '›'; margin-left: auto; color: var(--muted); font-size: 16px; transform: rotate(90deg); }
+  details.card[open] > summary::after { transform: rotate(-90deg); }
+  details.card[open] > summary { margin-bottom: var(--s3); }
+
+  nav.tabs {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 6;
+    display: flex; gap: var(--s1); padding: var(--s1) var(--s3) calc(var(--s1) + env(safe-area-inset-bottom));
+    background: var(--surface); border-top: 1px solid var(--line);
+  }
+  nav.tabs button { flex: 1; min-height: 48px; border: 0; background: none; color: var(--muted); font-size: 12px; font-family: inherit; }
+  nav.tabs button.on { color: var(--text); font-weight: 600; }
+
+  /* The computer workspace is scoped to the task page. Other tabs retain their layout. */
+  main.task-main { max-width: 1240px; }
+  main.task-main > .page > details.card { width: 100%; max-width: 608px; justify-self: center; }
+  .setup-nodes { display:flex; list-style:none; padding:0; margin:24px 0; gap:12px; }
+  .setup-nodes li { flex:1; color:var(--muted); font-size:13px; border-top:2px solid var(--line); padding-top:10px; }
+  .setup-nodes span { display:block; font-size:11px; margin-bottom:4px; }
+  .setup-nodes li.done { color:var(--text); border-color:var(--text); }
+  .session-workspace { display:grid; grid-template-columns:248px minmax(0,1fr); min-height:620px; height:calc(100dvh - 150px); max-height:1000px; border:1px solid var(--line); border-radius:16px; overflow:hidden; background:var(--surface); position:relative; }
+  .workspace-sidebar { display:flex; flex-direction:column; padding:20px 12px; min-height:0; background:var(--bg); border-right:1px solid var(--line); overflow:auto; }
+  .workspace-device { display:grid; gap:5px; padding:0 10px; overflow-wrap:anywhere; }
+  .workspace-eyebrow,.workspace-list-label { font-size:11px; color:var(--muted); letter-spacing:.05em; }
+  .workspace-device strong { font-size:14px; font-weight:600; }
+  .workspace-side-actions { display:flex; border-bottom:1px solid var(--line); margin:8px 0 18px; }
+  .workspace-list-label { padding:0 10px; margin:10px 0; }
+  .workspace-session-list { display:grid; align-content:start; gap:4px; }
+  .workspace-row { display:grid; gap:4px; width:100%; text-align:left; border:1px solid transparent; border-radius:9px; padding:11px 10px; background:none; color:var(--text); font:inherit; cursor:pointer; }
+  .workspace-row span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; }
+  .workspace-row small { font-size:11px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .workspace-row:hover,.workspace-row.on { background:var(--surface); border-color:var(--line); }
+  .workspace-row.on { box-shadow:inset 2px 0 var(--text); }
+  .workspace-row:disabled { cursor:default; opacity:.55; }
+  .workspace-empty,.workspace-side-note { font-size:12px; line-height:1.8; color:var(--muted); padding:0 10px; }
+  .workspace-side-note { margin-top:auto; padding-top:24px; }
+  .workspace-conversation { display:flex; flex-direction:column; min-width:0; min-height:0; }
+  header.workspace-header { position:static; margin:0; padding:18px 24px; background:var(--surface); gap:12px; }
+  .workspace-header h2 { font-size:15px; margin:0; font-weight:600; overflow-wrap:anywhere; }
+  .workspace-header p { font-size:12px; margin:4px 0 0; color:var(--muted); }
+  .workspace-header .workspace-header-status { margin:3px 0 0; line-height:1.45; }
+  .workspace-header .workspace-header-status.ok { color:var(--ok); }
+  .workspace-header .workspace-header-status.fail { color:var(--danger); }
+  .workspace-transcript { flex:1; overflow:auto; min-height:120px; padding:24px; display:flex; flex-direction:column; gap:24px; overscroll-behavior:contain; }
+  .conversation-message { max-width:94%; min-width:0; display:grid; gap:7px; }
+  .conversation-message.user { align-self:flex-end; max-width:86%; }
+  .conversation-message.assistant { align-self:flex-start; }
+  .conversation-role { color:var(--muted); font-size:11px; }
+  .conversation-message.user .conversation-role { text-align:right; }
+  .conversation-body { overflow-wrap:anywhere; font-size:14px; line-height:1.85; }
+  .conversation-body p { margin:0 0 12px; white-space:pre-wrap; }
+  .conversation-body p:last-child { margin-bottom:0; }
+  .conversation-body h1,.conversation-body h2,.conversation-body h3,.conversation-body h4 { margin:18px 0 9px; line-height:1.4; }
+  .conversation-body h1 { font-size:1.45em; }.conversation-body h2 { font-size:1.3em; }.conversation-body h3,.conversation-body h4 { font-size:1.12em; }
+  .conversation-body ul { margin:8px 0 12px; padding-left:24px; }.conversation-body li { padding-left:3px; margin:4px 0; }
+  .conversation-body code { padding:2px 5px; border-radius:5px; background:var(--bg); font:0.9em/1.5 ui-monospace,Consolas,monospace; }
+  .conversation-body pre { margin:10px 0; padding:12px; border:1px solid var(--line); border-radius:9px; background:var(--bg); overflow:auto; white-space:pre; }
+  .conversation-body pre code { padding:0; background:none; }
+  .conversation-waiting { align-self:flex-start; padding:10px 13px; border-radius:12px; background:var(--ok-soft); color:var(--ok); font-size:13px; }
+  .conversation-message.user .conversation-body { background:var(--bg); border:1px solid var(--line); border-radius:16px 16px 4px 16px; padding:12px 16px; }
+  .conversation-partial,.workspace-read-status { font-size:12px; color:var(--muted); line-height:1.7; margin:0; }
+  .workspace-load { align-self:center; }
+  .workspace-welcome { margin:auto; text-align:center; max-width:340px; padding:32px 0; }
+  .workspace-welcome > span { font-size:11px; color:var(--muted); }
+  .workspace-welcome h3 { font-size:24px; font-weight:500; margin:12px 0; }
+  .workspace-welcome p { color:var(--muted); font-size:13px; line-height:1.8; }
+  .workspace-composer { border-top:1px solid var(--line); padding:16px 24px; max-height:55%; overflow:auto; }
+  .workspace-composer .status { margin-top:10px; font-size:12px; }
+  .workspace-task-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+  .workspace-menu,.workspace-backdrop { display:none; }
+  .workspace-legacy { font-size:12px; color:var(--muted); }
+  .workspace-source,.workspace-rename { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:4px 16px; border-bottom:1px solid var(--line); }
+  .workspace-source .text-btn:first-child { margin-right:auto; text-align:left; }
+  .workspace-rename input { width:auto; min-width:120px; flex:1; }
+  .workspace-unread { font-size:10px; color:var(--text); margin-left:5px; }
+  .conversation-message { grid-template-columns:minmax(0,1fr); min-width:0; }
+  .conversation-body { min-width:0; max-width:100%; }
+  .workspace-composer textarea { min-height:64px; max-height:180px; overflow-y:auto; resize:none; font-size:16px; }
+  .estimate-row { padding:8px 0; border-bottom:1px solid var(--line); }
+  .estimate-row:last-of-type { border-bottom:0; }
+  .pricing-channels { display:flex; gap:6px; flex-wrap:wrap; margin:8px 0; }
+  .pricing-channels .text-btn { border:1px solid var(--line); border-radius:14px; padding:4px 10px; }
+  .pricing-channels .text-btn.on { border-color:var(--accent); color:var(--accent); }
+  .provider-panel { margin:10px 0; border:1px solid var(--line); border-radius:12px; padding:10px; display:flex; flex-direction:column; gap:8px; }
+  .provider-panel-head { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted); }
+  .provider-panel-head strong { font-size:13px; color:var(--text); }
+  .provider-panel-head span { flex:1; }
+  .provider-card { display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--surface); }
+  .provider-card.current { border-color:var(--accent); }
+  .provider-avatar { width:34px; height:34px; border-radius:10px; flex:none; display:flex; align-items:center; justify-content:center; font-weight:600; background:var(--bg); color:var(--text); border:1px solid var(--line); }
+  .provider-avatar[data-app="codex"] { background:#eef2ff; color:#3730a3; border-color:#c7d2fe; }
+  .provider-avatar[data-app="claude"] { background:#fff7ed; color:#9a3412; border-color:#fed7aa; }
+  .provider-body { flex:1; min-width:0; }
+  .provider-name { display:flex; align-items:center; gap:6px; font-size:14px; }
+  .provider-sub { font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .provider-badge { font-size:10px; line-height:1.6; padding:0 6px; border-radius:999px; border:1px solid var(--line); color:var(--muted); }
+  .provider-badge.current { border-color:var(--accent); color:var(--accent); }
+  .provider-side { display:flex; flex-direction:column; align-items:flex-end; gap:2px; flex:none; }
+  .provider-meta { font-size:11px; color:var(--muted); }
+  .provider-default { display:flex; align-items:center; gap:8px; font-size:12px; }
+  .provider-default input { width:80px; }
+  .pricing-exceptions { margin-top:10px; }
+  .diag-row { display:flex; gap:8px; align-items:center; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--line); font-size:13px; }
+  .diag-row:last-of-type { border-bottom:0; }
+  .diag-row > :first-child { color:var(--muted); flex:none; }
+  .composer-settings { display:flex; gap:8px; margin:0 0 8px; }
+  .composer-settings select { width:auto; max-width:55%; min-height:36px; padding:4px 10px; font-size:13px; border-radius:18px; background:var(--bg); }
+  .workspace-task-form .composer-box { position:relative; }
+  .workspace-task-form .composer-box textarea { padding-right:66px; border-radius:24px; }
+  .send-fab.primary { position:absolute; right:10px; bottom:10px; width:44px; height:44px; min-height:44px; margin:0; padding:0; border-radius:50%; display:flex; align-items:center; justify-content:center; background:var(--send); color:#fff; }
+  .send-fab.primary:disabled { opacity:.45; }
+  .send-fab svg { width:20px; height:20px; display:block; }
+  .conversation-copy { align-self:flex-start; font-size:11px; padding:4px 0; }
+  .conversation-code { position:relative; min-width:0; max-width:100%; }
+  .conversation-code > button { display:block; margin-left:auto; border:0; background:transparent; color:var(--muted); font:inherit; font-size:12px; cursor:pointer; padding:8px; }
+  .conversation-table { max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  .conversation-table table { border-collapse:collapse; width:100%; margin:10px 0; white-space:normal; }
+  .conversation-table th,.conversation-table td { border:1px solid var(--line); padding:8px 12px; text-align:left; min-width:100px; }
+  .conversation-body ol { padding-left:24px; }
+  .workspace-new-reply { display:block; margin:0 auto 8px; }
+  @media(max-width:700px) {
+    main.task-main { padding:8px; }
+    .session-workspace { grid-template-columns:minmax(0,1fr); min-height:0; height:calc(var(--workspace-viewport, 100dvh) - 138px); border-radius:12px; }
+    .workspace-sidebar { display:none; }
+    .workspace-sidebar.is-open { display:flex; position:absolute; inset:0 auto 0 0; width:min(84%,290px); z-index:4; box-shadow:8px 0 30px #0002; }
+    .workspace-backdrop { display:block; position:absolute; inset:0; background:#0005; border:0; z-index:3; }
+    .workspace-menu { display:inline-block; flex:none; font-size:12px; min-height:40px; }
+    header.workspace-header { padding:12px; }
+    .workspace-transcript { padding:20px 14px; gap:22px; }
+    .workspace-composer { padding:12px; }
+    .workspace-keyboard .task-main { padding-top:0; padding-bottom:0; }
+    .workspace-keyboard .session-workspace { height:calc(var(--workspace-viewport, 100dvh) - 16px); }
+    .workspace-keyboard body > #app > header,.workspace-keyboard nav.tabs { display:none; }
+    .workspace-keyboard .workspace-transcript { min-height:0; }
+    .workspace-keyboard .workspace-composer { flex-shrink:0; padding-bottom:max(8px, env(safe-area-inset-bottom)); max-height:75%; }
+    .workspace-keyboard .workspace-composer textarea { max-height:min(180px, calc(var(--workspace-viewport) * .25)); }
+    .conversation-message.user { max-width:92%; }
+  }
+
+</style>
+</head>
+<body>
+<div id="app">
+  <header v-if="signedIn">
+    <h1>{{ pageTitle }}</h1>
+    <div class="spacer"></div>
+    <button class="text-btn" @click="signOut">退出</button>
+  </header>
+
+  <main v-if="signedIn" :class="{ 'task-main': tab === 'task' && workspaceReady }">
+    <section v-show="tab === 'usage'" class="page">
+      <p class="lede">{{ headline }}</p>
+
+      <section class="card">
+        <div class="hero-value">¥{{ money(todayCny) }}</div>
+        <div class="hero-sub"><span :class="todayChangeClass">{{ changePct !== null ? todayChangeText : '今天还没有可比的昨日数据' }}</span></div>
+        <div class="stat-list">
+          <div class="stat-row"><span class="stat-label">近 30 天</span><span class="stat-value">¥{{ money(last30Cny) }}</span></div>
+          <div class="stat-row"><span class="stat-label">今日 tokens</span><span class="stat-value">{{ compact(todayTokens) }}</span></div>
+        </div>
+      </section>
+
+      <div class="alert" v-if="isOverLimit">
+        <b>已超过提醒线</b>
+        今天已经用了 ¥{{ money(todayCny) }}，提醒线是 ¥{{ limitCny }}。
+      </div>
+
+      <section class="card">
+        <h2>每天的花费</h2>
+        <div class="segments">
+          <button v-for="n in [7, 30, 90]" :key="n" :class="{ on: days === n }" @click="setDays(n)">{{ n }} 天</button>
+        </div>
+        <canvas ref="chart"></canvas>
+        <div v-if="!inRange.length" class="empty">这段时间没有数据。启动电脑上的后台程序后，这里会自动出现。</div>
+      </section>
+
+      <section class="card" v-if="channelEstimates || channelEstimateStatus">
+        <div class="card-head"><h2>本月渠道估算</h2><button class="text-btn" :disabled="channelEstimateBusy" @click="loadChannelEstimates">{{ channelEstimateBusy ? '计算中…' : '刷新' }}</button></div>
+        <p class="sub">{{ pricingMonthLabel }} · 基准费用 × 渠道倍率 + 月固定费；实际账单以渠道为准。</p>
+        <div v-if="channelEstimateStatus" class="status">{{ channelEstimateStatus }}</div>
+        <template v-else-if="channelEstimates">
+          <div v-for="channel in channelEstimates.channels" :key="channel.channelId" class="estimate-row">
+            <div class="bar-top"><span class="bar-name">{{ channel.name }}</span><span class="bar-figure">估算 ${{ money(channel.estimateUsd) }}</span></div>
+            <div class="sub">基准 ${{ money(channel.baselineUsd) }} · 月费 ${{ money(channel.fixedFeeUsd) }} · 工具上报 ${{ money(channel.reportedUsd) }}<span v-if="channel.incomplete"> · 估算不完整</span></div>
+          </div>
+          <div v-if="channelEstimates.unattributed.rows" class="estimate-row">
+            <div class="bar-top"><span class="bar-name">未归属渠道</span><span class="bar-figure">基准 ${{ money(channelEstimates.unattributed.baselineUsd) }}</span></div>
+            <div class="sub">{{ channelEstimates.unattributed.rows }} 条未关联 · 工具上报 ${{ money(channelEstimates.unattributed.reportedUsd) }}</div>
+          </div>
+          <p v-if="channelUnknownRows" class="sub">另有 {{ channelUnknownRows }} 条历史用量的金额来源未记录，未纳入估算；不会被推断成免费，也不改写原金额。</p>
+          <p v-if="!channelEstimates.channels.length && !channelEstimates.unattributed.rows" class="empty">本月还没有可估算的用量。</p>
+          <p class="foot">基准=按价表计算；工具上报=工具自带金额，不参与折扣、不与估算相加。缺倍率或未定价会标“估算不完整”。</p>
+        </template>
+      </section>
+
+      <section class="card" v-if="providerUsage.length">
+        <div class="card-head"><h2>按供应商（本月）</h2><span class="sub">仅统计已打标用量</span></div>
+        <p class="sub">供应商来自 CC Switch 的当前选择；历史用量没有标记，单列为“未归属”。</p>
+        <div v-for="provider in providerUsage" :key="provider.name" class="estimate-row">
+          <div class="bar-top"><span class="bar-name">{{ provider.name }}</span><span class="bar-figure">${{ money(provider.costUsd) }}</span></div>
+          <div class="sub">{{ provider.rows }} 条 · {{ compact(provider.tokens) }} tokens<template v-if="provider.unpriced"> · {{ provider.unpriced }} 条未定价</template></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>用量分析 <span class="sub">近 30 天</span></h2>
+        <div class="analysis">
+          <div>
+            <div class="group-label">按客户端</div>
+            <div class="bar-row" v-for="row in byClient" :key="row.name">
+              <div class="bar-top"><span class="bar-name">{{ row.name }}</span><span class="bar-figure">¥{{ money(row.cny) }} · {{ (row.share * 100).toFixed(1) }}%</span></div>
+              <div class="track"><div class="fill" :style="{ width: (row.share * 100).toFixed(1) + '%' }"></div></div>
+            </div>
+            <div v-if="!byClient.length" class="empty">还没有已计价的用量。</div>
+          </div>
+          <div>
+            <div class="group-label">按 API 厂家</div>
+            <div class="bar-row" v-for="row in byProvider" :key="row.name">
+              <div class="bar-top"><span class="bar-name">{{ row.name }}</span><span class="bar-figure">¥{{ money(row.cny) }} · {{ (row.share * 100).toFixed(1) }}%</span></div>
+              <div class="track"><div class="fill" :style="{ width: (row.share * 100).toFixed(1) + '%' }"></div></div>
+            </div>
+            <div v-if="!byProvider.length" class="empty">还没有已计价的用量。</div>
+          </div>
+        </div>
+        <p class="foot">汇率按 1 美元 ≈ ¥{{ rate.toFixed(2) }} 估算。</p>
+      </section>
+
+      <section class="card">
+        <h2>提醒线</h2>
+        <div class="inline-field">
+          <span>今日花费超过</span>
+          <input type="number" inputmode="decimal" min="0" step="10" v-model.number="limitCny" aria-label="每日提醒金额" />
+          <span>元时提醒</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h2>明细</h2><button class="text-btn" @click="refreshAll">更新</button></div>
+        <div class="rows">
+          <div v-for="(r, i) in rows" :key="i" class="row">
+            <div class="day">{{ r.dayText }}</div>
+            <div class="what">
+              <div class="name">{{ r.model || '未知模型' }}</div>
+              <div class="meta">{{ r.source }} · {{ r.provider || '—' }}</div>
+            </div>
+            <div class="cost" :class="{ unpriced: !r.priced }">{{ r.priced ? '¥' + money(r.cny) : '未计价' }}</div>
+          </div>
+          <div v-if="!rows.length" class="empty">还没有数据。启动电脑上的后台程序后，这里会自动出现。</div>
+        </div>
+      </section>
+
+      <details class="card">
+        <summary>更多</summary>
+        <div class="actions">
+          <button class="btn" v-for="a in actions" :key="a.key" :disabled="busy" @click="send(a.key)">{{ a.label }}</button>
+        </div>
+        <div class="status" v-if="status" :class="stateOf(status)">{{ status }}</div>
+      </details>
+    </section>
+
+    <section v-show="tab === 'task'" class="page">
+      <section v-if="!workspaceReady" class="card session-setup" aria-labelledby="session-flow-heading">
+        <div class="card-head"><h2 id="session-flow-heading">连接你的电脑</h2><span class="sub">首次使用准备</span></div>
+        <ol class="setup-nodes" aria-label="电脑配置进度">
+          <li :class="{ done: !!sessionDevice }"><span>1</span>选择电脑</li>
+          <li :class="{ done: sessionListReady }"><span>2</span>检查连接</li>
+          <li><span>3</span>进入会话</li>
+        </ol>
+        <p class="hint">准备好后会进入会话工作区，下次使用会记住这台电脑。</p>
+        <div class="field">
+          <label for="task-device">使用哪台电脑</label>
+          <select id="task-device" v-model="sessionDevice" :disabled="sessionBusy || taskBusy" @change="resetPhoneSessions()">
+            <option value="">请选择电脑</option>
+            <option v-for="d in sessionDevices" :key="d.id" :value="d.id">{{ d.name || d.id }} · {{ formatDeviceLastSeen(d.last_seen) }}</option>
+          </select>
+        </div>
+        <div class="actions spaced">
+          <button class="btn" :disabled="sessionBusy || taskBusy" @click="loadSessionDevices">刷新电脑列表</button>
+          <button v-if="!sessionDevices.length && !sessionBusy" class="text-btn" @click="switchTab('settings')">去设置添加电脑</button>
+        </div>
+        <button class="primary" :disabled="sessionBusy || workspaceReadBusy || taskBusy || !sessionDevice" @click="listPhoneSessions(false)">{{ sessionBusy || workspaceReadBusy ? '正在检查…' : '检查连接并进入' }}</button>
+        <button v-if="sessionCanRecover || sessionResultRequest" class="btn block" :disabled="sessionBusy" @click="checkPhoneSession">查询上次任务</button>
+        <p v-if="sessionCanRecover" class="sub spaced" role="status">上次请求仍在核查。你可以继续读取会话列表；在结果确认前，这台电脑不会接受新的任务。</p>
+        <p class="sub spaced">需要首次配置时，把操作单交给电脑上的 AI 工具。</p>
+        <a class="text-btn" href="./computer-setup.md" download="手机会话电脑配置操作单.md">下载电脑配置操作单</a>
+        <button v-if="sessionListReady && !sessionSetupBlocked" class="text-btn" @click="workspaceSetupOpen = false">返回会话工作区</button>
+        <div v-if="sessionStatus" class="status" :class="sessionSetupBlocked ? 'fail' : stateOf(sessionStatus)" role="status">{{ sessionStatus }}</div>
+      </section>
+
+      <section v-else class="session-workspace" aria-label="电脑会话工作区">
+        <button v-if="workspaceSidebarOpen" class="workspace-backdrop" aria-label="关闭会话列表" @click="workspaceSidebarOpen = false"></button>
+        <aside class="workspace-sidebar" :class="{ 'is-open': workspaceSidebarOpen }" aria-label="会话与任务列表">
+          <div class="workspace-device"><span class="workspace-eyebrow">当前电脑</span><strong>{{ sessionDeviceName || '已连接的电脑' }}</strong></div>
+          <div class="workspace-side-actions">
+            <button class="text-btn" :disabled="!sessionCanChangeDevice" @click="refreshWorkspaceSessions(false)">刷新会话</button>
+            <button class="text-btn" :disabled="!sessionCanChangeDevice" @click="configureWorkspace">电脑配置</button>
+          </div>
+          <p v-if="workspaceListStatus" class="workspace-empty" role="status">{{ workspaceListStatus }}</p>
+          <template v-for="group in workspaceGroups" :key="group.name">
+            <div class="workspace-list-label">{{ group.name }}</div>
+            <div class="workspace-session-list">
+              <button v-for="s in group.rows" :key="s.sourceThreadId" class="workspace-row" :class="{ on: workspaceView === 'source' && sessionSelected === s.sourceThreadId }" :aria-pressed="workspaceView === 'source' && sessionSelected === s.sourceThreadId" @click="openWorkspaceSession(s.sourceThreadId)">
+                <span>{{ s.name || '未命名会话' }} <b v-if="workspaceUnread[sessionDevice + ':' + s.sourceThreadId]" class="workspace-unread">新回复</b></span>
+                <small>{{ workspaceRowDetail(s) }}</small><small v-if="s.model">{{ s.model }}</small>
+              </button>
+              <p v-if="!group.rows.length && !workspaceListFailed && !workspaceReadBusy" class="workspace-empty">暂无{{ group.name }}</p>
+            </div>
+          </template>
+          <button v-if="sessionCursor" class="text-btn" :disabled="workspaceReadBusy" @click="refreshWorkspaceSessions(true)">加载更多会话</button>
+          <template v-if="workspaceHasTask">
+            <div class="workspace-list-label">本次任务</div>
+            <button class="workspace-row" @click="showWorkspaceTask"><span>查看本次请求</span><small>{{ workspaceRunStatus }}</small></button>
+          </template>
+          <p class="workspace-side-note">点选一条会话读取正文。新任务会单独派生。</p>
+        </aside>
+        <section class="workspace-conversation" aria-labelledby="workspace-title">
+          <header class="workspace-header">
+            <button class="btn workspace-menu" :aria-expanded="workspaceSidebarOpen" @click="workspaceSidebarOpen = !workspaceSidebarOpen">会话列表</button>
+            <div><h2 id="workspace-title">{{ workspaceTitle }}</h2><p>{{ sessionDeviceName }} · {{ workspaceView === 'task' ? '本次发送与回复' : (sessionPreview?.canContinue ? '派生子会话，可继续对话' : sessionPreview?.canIntervene ? '原会话，可在手机接续（电脑占用时排队）' : '电脑会话正文') }}<template v-if="workspaceLiveStatus && workspaceView === 'source'"> · {{ workspaceLiveStatus }}</template></p>
+              <p v-if="workspaceRunStatus" class="workspace-header-status" role="status">{{ workspaceRunStatus }}{{ workspaceDeviceBlocked ? ' 可以浏览其他会话，不会自动排队或重发。' : '' }}</p>
+              <p v-if="sessionStatus" class="workspace-header-status" :class="stateOf(sessionStatus)" role="status" aria-live="polite">{{ sessionStatus }}</p>
+              <p v-if="workspaceQueueVisible().length" class="workspace-header-status" role="status">
+                排队 {{ workspaceQueueVisible().length }} 条 · 等电脑空闲<template v-if="workspaceQueueVisible()[0]">（{{ workspaceQueueVisible()[0].model || '默认' }} · {{ workspaceQueueVisible()[0].effort || '默认' }}）</template>
+                <button class="text-btn" @click="clearWorkspaceQueue">清空</button>
+              </p>
+              <p v-if="workspaceLockNotice && !workspaceComposeOpen" class="workspace-header-status fail" role="status">
+                电脑正占用这条会话：消息会排队等待，或<button class="text-btn" @click="workspaceComposeOpen = true">创建独立任务</button>立即执行。
+              </p>
+            </div>
+          </header>
+          <div v-if="workspaceSourceId" class="workspace-source"><button class="text-btn" @click="openWorkspaceSession(workspaceSourceId)">来源：{{ sessionTitle(workspaceSourceId) }}</button><button class="text-btn" @click="workspaceRenameText = workspaceSelectedRow?.name || ''; workspaceRenameOpen = !workspaceRenameOpen">改名</button><button class="text-btn" :disabled="workspaceReadBusy" @click="changeWorkspaceCatalog('remove')">从面板移除</button></div>
+          <form v-if="workspaceRenameOpen" class="workspace-rename" @submit.prevent="changeWorkspaceCatalog('rename')"><label for="workspace-name">会话名称</label><input id="workspace-name" v-model="workspaceRenameText" maxlength="56" /><button class="btn" :disabled="workspaceReadBusy">保存</button><button type="button" class="text-btn" @click="workspaceRenameOpen = false">取消</button></form>
+          <div ref="workspaceTranscript" class="workspace-transcript" role="log" aria-label="聊天正文" aria-live="off" @scroll="onWorkspaceScroll" @click="onWorkspaceBodyClick">
+            <div v-if="!sessionSelected && !workspaceHasTask" class="workspace-welcome"><span>电脑已就绪</span><h3>从一条会话开始</h3><p>在列表中选择会话，正文会显示在这里。</p><button class="btn workspace-menu" @click="workspaceSidebarOpen = true">选择会话</button></div>
+            <article v-for="message in workspaceTranscript" :key="message.id" class="conversation-message" :class="message.role">
+              <span class="conversation-role">{{ message.role === 'user' ? '你' : 'AI' }}</span>
+              <div class="conversation-body" v-html="renderConversationMarkdown(message.text)"></div>
+              <button class="text-btn conversation-copy" @click="copyWorkspaceText(message.text)">复制正文</button>
+              <span v-if="!message.complete || message.offset > 0" class="conversation-partial">这条消息尚未完整加载，向上滑动可继续读取。</span>
+            </article>
+            <div v-if="workspaceRun && sessionSelected === workspaceRun.childId && !['completed', 'rejected', 'failed', 'interrupted'].includes(workspaceRun.state)" class="conversation-waiting" role="status" aria-live="polite">
+              {{ workspaceRunStatus }}
+            </div>
+            <template v-if="workspaceView === 'source' && sessionSelected">
+              <p v-if="workspaceHistoryStatus" class="workspace-read-status" role="status">{{ workspaceHistoryStatus }}</p>
+              <button v-if="workspaceCursor" class="btn workspace-load" :disabled="workspaceReadBusy" @click="loadWorkspaceMessages">{{ workspaceReadBusy ? '正在读取…' : '加载更早消息' }}</button>
+              <button v-if="!workspaceCursor && !sessionPreview && !sessionBusy" class="btn workspace-load" :disabled="!sessionCanChangeDevice" @click="openWorkspaceSession(sessionSelected)">读取所选会话正文</button>
+              <details v-if="sessionPreview && sessionPreview.bodyVersion !== 1" class="workspace-legacy"><summary>查看旧版短摘录</summary><pre class="result">{{ sessionPreview.excerpt }}</pre></details>
+            </template>
+            <p v-if="workspaceView === 'task' && !workspaceTranscript.length" class="workspace-read-status">查询这次任务的进度与结果。原会话没有追加消息。</p>
+            <p v-if="workspaceView === 'task' && sessionFinalReply && sessionResultExpires" class="workspace-read-status">本次回复有效期至 {{ formatSessionResultExpiry(sessionResultExpires) }}。到期后可在电脑会话中查看。</p>
+          </div>
+          <footer class="workspace-composer">
+            <button v-if="workspaceNewReply" class="btn workspace-new-reply" @click="scrollWorkspaceBottom">新回复 ↓</button>
+            <p v-if="workspaceCopyStatus" class="hint" role="status">{{ workspaceCopyStatus }}</p>
+            <section v-if="workspaceView === 'source' && sessionPreview?.canContinue && workspaceHistoryReady" class="workspace-task-form" aria-label="继续派生子会话">
+              <label for="session-continue">发送消息</label>
+              <div class="composer-settings">
+                <select v-model="workspaceModel" aria-label="模型" @focus="loadWorkspaceModels" @pointerdown="loadWorkspaceModels" @change="workspaceEffort = ''">
+                  <option value="">会话默认 · {{ sessionPreview?.model || '当前模型' }}</option>
+                  <option v-for="m in workspaceModels" :key="m.id" :value="m.model">{{ m.name }}</option>
+                  <option v-if="workspaceModelsBusy" disabled>正在读取模型…</option>
+                  <option v-else-if="!workspaceModels.length" disabled>模型列表未读取</option>
+                </select>
+                <select v-model="workspaceEffort" aria-label="思考等级" :disabled="!workspaceEffortOptions.length">
+                  <option value="">默认</option>
+                  <option v-for="e in workspaceEffortOptions" :key="e.effort" :value="e.effort">{{ e.effort }}</option>
+                </select>
+              </div>
+              <div class="composer-box">
+                <textarea id="session-continue" v-model="sessionTask" maxlength="32000" @input="resizeWorkspaceInput" placeholder="继续这段对话…（回车换行）"></textarea>
+                <button class="primary send-fab" :aria-label="workspaceSendLabel" :title="workspaceSendLabel" :disabled="sessionBusy || !sessionTask.trim() || sessionCanRecover" @click="continuePhoneSession"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+              </div>
+            </section>
+            <section v-if="workspaceView === 'source' && sessionPreview?.canIntervene && workspaceHistoryReady" class="workspace-task-form" aria-label="接续原会话">
+              <div class="composer-settings">
+                <select v-model="workspaceModel" aria-label="模型" @focus="loadWorkspaceModels" @pointerdown="loadWorkspaceModels" @change="workspaceEffort = ''">
+                  <option value="">会话默认 · {{ sessionPreview?.model || '当前模型' }}</option>
+                  <option v-for="m in workspaceModels" :key="m.id" :value="m.model">{{ m.name }}</option>
+                  <option v-if="workspaceModelsBusy" disabled>正在读取模型…</option>
+                  <option v-else-if="!workspaceModels.length" disabled>模型列表未读取</option>
+                </select>
+                <select v-model="workspaceEffort" aria-label="思考等级" :disabled="!workspaceEffortOptions.length">
+                  <option value="">默认</option>
+                  <option v-for="e in workspaceEffortOptions" :key="e.effort" :value="e.effort">{{ e.effort }}</option>
+                </select>
+              </div>
+              <div class="composer-box">
+                <textarea id="session-source-continue" v-model="sessionTask" maxlength="32000" :disabled="sessionBusy || workspaceDeviceBlocked || sessionCanRecover || !desktopInterveneConsent" @input="resizeWorkspaceInput" placeholder="在手机上继续这条原会话…（回车换行）"></textarea>
+                <button class="primary send-fab" data-desktop-queue-confirmation="send-action-v1" :aria-label="workspaceDeviceBlocked ? workspaceSendLabel : '发送到原会话'" :title="workspaceDeviceBlocked ? workspaceSendLabel : '发送到原会话'" :disabled="sessionBusy || sessionCanRecover || !desktopInterveneConsent || !sessionTask.trim()" @click="continuePhoneSession"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+              </div>
+              <p v-if="!desktopInterveneConsent" class="hint">手机接续原会话已在设置中关闭，可在「设置」中开启。</p>
+            </section>
+            <button v-if="workspaceView === 'source' && sessionPreview && !sessionPreview.canContinue && !workspaceComposeOpen && (!workspaceDeviceBlocked || workspaceLockNotice) && sessionPreview.canFork !== false" class="btn" @click="workspaceComposeOpen = true">基于此会话创建独立任务</button>
+            <section v-if="workspaceComposeOpen && sessionPreview" class="workspace-task-form" aria-label="创建独立任务">
+              <p class="hint">基于「{{ sessionTitle(sessionPreview.sourceThreadId) }}」创建独立新会话，按只读权限执行。</p>
+              <template v-if="sessionDraft?.state !== 'draft'">
+                <div class="field"><label for="session-cwd">工作目录</label><input id="session-cwd" v-model="sessionCwd" :disabled="sessionBusy" @input="phoneCwdChanged" /></div>
+                <label class="session-consent"><input type="checkbox" v-model="sessionCwdConsent" :disabled="sessionBusy" />我已核对工作目录，同意新任务共用这里的文件。</label>
+                <button class="primary" :disabled="sessionBusy || !sessionCwdConsent || !sessionCwd.trim() || sessionCanRecover" @click="preparePhoneSession">准备独立任务</button>
+                <button class="text-btn" :disabled="sessionBusy" @click="workspaceComposeOpen = false">收起</button>
+              </template>
+              <template v-else>
+                <p class="session-meta">供应商 · {{ sessionDraft.provider }}　模型 · {{ sessionDraft.model }}</p>
+                <label for="session-task">发给这个新任务的消息</label>
+                <textarea id="session-task" v-model="sessionTask" maxlength="32000" :disabled="sessionBusy" @input="resizeWorkspaceInput" placeholder="输入本次任务…（回车换行）"></textarea>
+                <label class="session-consent"><input type="checkbox" v-model="sessionContextConsent" :disabled="sessionBusy" />同意将继承历史（含工具记录与可能的隐藏上下文）和本次任务发送给电脑配置的供应商。最终回复会临时回传给当前账号。</label>
+                <button class="primary" :disabled="sessionBusy || workspaceDeviceBlocked || !sessionContextConsent || !sessionTask.trim() || sessionCanRecover" @click="executePhoneSession">发送到派生会话</button>
+              </template>
+            </section>
+            <div v-if="workspaceHasTask || workspaceDeviceBlocked" class="workspace-task-actions">
+              <button v-if="sessionResultRequest || sessionCanRecover || workspaceDeviceBlocked" class="btn" :disabled="sessionBusy" @click="checkPhoneSession">核查请求状态</button>
+              <button v-if="workspaceView === 'task' && workspaceCompletedChild" class="btn" :disabled="!sessionCanChangeDevice" @click="openCompletedWorkspaceConversation">继续对话</button>
+              <button v-if="sessionDraft?.state === 'draft' || sessionCanRecover || (sessionBusy && sessionSubmitted)" class="text-btn" :disabled="sessionCancelling" @click="cancelPhoneSession">{{ sessionCancelling ? '取消请求中…' : '取消本次任务' }}</button>
+            </div>
+          </footer>
+        </section>
+      </section>
+
+    </section>
+
+    <section v-show="tab === 'chat'" class="page">
+      <p class="lede">经服务端转发，模型的密钥不会到手机。</p>
+      <section class="card">
+        <h2>对话</h2>
+        <div class="field">
+          <label for="chatRoute">供应商</label>
+          <select id="chatRoute" v-model="chatRoute" @change="loadCatalog()">
+            <option v-for="r in routes" :key="r.name" :value="r.name">{{ r.label }}</option>
+            <option v-if="!routes.length" value="">（还没配置供应商）</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="chatModel">模型 <span class="sub" v-if="models.length">共 {{ models.length }} 个</span></label>
+          <select v-if="models.length" id="chatModel" v-model="chatModel">
+            <option v-for="m in models" :key="m" :value="m">{{ m }}</option>
+          </select>
+          <input v-else id="chatModel" v-model="chatModel" placeholder="这个供应商没回列表，手动填写模型名" />
+        </div>
+        <div class="status" v-if="catalogStatus" :class="stateOf(catalogStatus)">{{ catalogStatus }}</div>
+        <div class="chat">
+          <div v-for="(m, i) in messages" :key="i" class="msg" :class="m.role">{{ m.content || '…' }}</div>
+          <div v-if="!messages.length" class="empty">还没有消息。问一句试试。</div>
+        </div>
+        <div class="composer">
+          <textarea v-model="chatInput" placeholder="问点什么…"></textarea>
+          <button class="primary" :disabled="chatBusy" @click="sendChat">{{ chatBusy ? '回复中…' : '发送' }}</button>
+          <div class="status" v-if="chatStatus" :class="stateOf(chatStatus)">{{ chatStatus }}</div>
+        </div>
+      </section>
+
+      <details class="card">
+        <summary>快速任务</summary>
+        <p class="hint">直接把新任务交给已选电脑；先在「任务」页选择电脑。此入口使用单独的任务流程。</p>
+        <div class="field">
+          <label for="taskPrompt">任务内容</label>
+          <textarea id="taskPrompt" v-model="taskPrompt" placeholder="例如：找出这个项目里所有 TODO 并整理成清单"></textarea>
+        </div>
+        <div class="field">
+          <label for="taskCwd">工作目录</label>
+          <select id="taskCwd" v-model="taskCwd">
+            <option v-for="root in taskRoots" :key="root" :value="root">{{ root }}</option>
+          </select>
+        </div>
+        <button class="btn block" :disabled="taskBusy || !sessionDevice" @click="sendTask">{{ taskBusy ? '执行中…' : '发送任务' }}</button>
+        <div class="status pending" v-if="!sessionDevice">先在「任务」页选择电脑。</div>
+        <div class="status" v-else-if="taskStatus" :class="stateOf(taskStatus)">{{ taskStatus }}</div>
+        <pre v-if="taskResult" class="result">{{ taskResult }}</pre>
+      </details>
+    </section>
+
+    <section v-show="tab === 'settings'" class="page">
+      <p class="lede">查看最近在线的电脑、其他电脑和账号。</p>
+      <div class="status" v-if="settingsStatus" :class="stateOf(settingsStatus)">{{ settingsStatus }}</div>
+
+      <section class="card" v-if="primaryDevice">
+        <div class="card-head">
+          <h2>{{ primaryDeviceTitle }}</h2>
+          <span class="badge" :class="deviceBadgeClass(primaryDevice)">{{ deviceBadgeText(primaryDevice) }}</span>
+        </div>
+        <div class="device-name">{{ primaryDevice.name || '未命名电脑' }}</div>
+        <div class="sub">{{ formatDeviceLastSeen(primaryDevice.last_seen) }}</div>
+        <div class="actions spaced">
+          <button class="btn" :disabled="settingsBusy || !!verifyingDevice || !!primaryDevice.revoked_at" @click="verifyInstallation(primaryDevice)">{{ verifyingDevice === primaryDevice.id ? '检查中…' : '检查安装' }}</button>
+          <button class="btn" :disabled="settingsBusy || !!verifyingDevice" @click="issueToken(primaryDevice)">重新生成口令</button>
+        </div>
+        <div v-if="deviceChecks[primaryDevice.id]" class="status" :class="stateOf(deviceChecks[primaryDevice.id])">{{ deviceChecks[primaryDevice.id] }}</div>
+        <button v-if="!primaryDevice.revoked_at" class="text-btn danger-text" :disabled="settingsBusy || !!verifyingDevice" @click="revokeDevice(primaryDevice)">停用</button>
+      </section>
+
+      <section class="card" v-if="primaryDevice">
+        <h2>设备与 Agent 诊断</h2>
+        <p class="sub">集中显示上报、安装检查和会话读取；这里只显示状态，不显示口令或凭据。</p>
+        <div class="diag-row"><span>最近上报</span><span :class="deviceBadgeClass(primaryDevice)">{{ deviceBadgeText(primaryDevice) }}</span></div>
+        <div class="diag-row"><span>最近用量样本</span><span>{{ syncStatus.usageAt ? formatCheckTime(syncStatus.usageAt) : '暂无' }}</span></div>
+        <div class="diag-row"><span>供应商同步</span><span>{{ syncStatus.providersAt ? formatCheckTime(syncStatus.providersAt) : '暂无' }}</span></div>
+        <div class="diag-row">
+          <span>安装检查（ping/pong）</span>
+          <span>{{ deviceChecks[primaryDevice.id] || '未检查' }}</span>
+          <button class="text-btn" :disabled="settingsBusy || !!verifyingDevice || !!primaryDevice.revoked_at" @click="verifyInstallation(primaryDevice)">{{ verifyingDevice === primaryDevice.id ? '检查中…' : '检查' }}</button>
+        </div>
+        <div v-if="deviceCheckTimes[primaryDevice.id]" class="sub">上次检查：{{ formatCheckTime(deviceCheckTimes[primaryDevice.id]) }}</div>
+        <div class="diag-row">
+          <span>会话读取</span>
+          <span>{{ sessionReadChecks[primaryDevice.id]?.text || '未检查' }}</span>
+          <button class="text-btn" :disabled="sessionReadChecks[primaryDevice.id]?.state === 'checking'" @click="checkSessionRead(primaryDevice)">{{ sessionReadChecks[primaryDevice.id]?.state === 'checking' ? '检查中…' : '检查' }}</button>
+        </div>
+        <div v-if="sessionReadChecks[primaryDevice.id]" class="sub">上次检查：{{ formatCheckTime(sessionReadChecks[primaryDevice.id].at) }}</div>
+        <div class="diag-row"><span>用量记录</span><span>已加载 {{ rows.length }} 条（近 180 天）</span></div>
+      </section>
+
+      <section class="card" v-if="!devices.length">
+        <h2>电脑</h2>
+        <div class="empty">还没有添加电脑。先在下面添加，再在电脑上装好后台程序。</div>
+      </section>
+
+      <details class="card" v-if="otherDevices.length">
+        <summary>其他电脑（{{ otherDevices.length }}）</summary>
+        <div v-for="device in otherDevices" :key="device.id" class="device-item">
+          <div class="bar-top"><span class="bar-name">{{ device.name || '未命名电脑' }}</span><span class="badge" :class="deviceBadgeClass(device)">{{ deviceBadgeText(device) }}</span></div>
+          <div class="sub">{{ formatDeviceLastSeen(device.last_seen) }}</div>
+          <div class="device-actions">
+            <button class="text-btn" :disabled="settingsBusy || !!verifyingDevice || !!device.revoked_at" @click="verifyInstallation(device)">检查安装</button>
+            <button class="text-btn" :disabled="settingsBusy || !!verifyingDevice" @click="issueToken(device)">{{ device.revoked_at ? '恢复并重新生成' : '重新生成口令' }}</button>
+            <button v-if="!device.revoked_at" class="text-btn danger-text" :disabled="settingsBusy || !!verifyingDevice" @click="revokeDevice(device)">停用</button>
+          </div>
+          <div v-if="deviceChecks[device.id]" class="status" :class="stateOf(deviceChecks[device.id])">{{ deviceChecks[device.id] }}</div>
+        </div>
+      </details>
+
+      <section class="card">
+        <h2>添加电脑</h2>
+        <div class="field">
+          <label for="newDeviceName">名称</label>
+          <input id="newDeviceName" v-model="newDeviceName" maxlength="120" placeholder="例如：家里的 Windows 电脑" />
+        </div>
+        <button class="primary" :disabled="settingsBusy" @click="bindDevice">{{ settingsBusy ? '处理中…' : '添加' }}</button>
+        <p class="sub spaced">添加一次即可。装好后台程序后，它会自动出现在上面。</p>
+        <p class="sub">在电脑上打开管理员提供的安装包，按提示填写安装信息。电脑编号和安装口令在添加后显示。</p>
+        <pre v-if="issuedDevice" class="result">电脑编号：
+{{ issuedDevice.device_id }}
+
+安装口令（只显示这一次）：
+{{ issuedDevice.device_token }}</pre>
+        <button v-if="issuedDevice" class="text-btn" @click="issuedDevice = null">已粘贴到安装器，隐藏安装信息</button>
+        <p class="sub">安装完成后点「检查安装」，确认电脑能连上网页，并查看是否已有用量记录。</p>
+      </section>
+
+      <section class="card">
+        <h2>个人资料</h2>
+        <div class="field">
+          <label for="displayName">显示名称</label>
+          <input id="displayName" v-model="displayName" maxlength="80" placeholder="例如：家里用户" />
+        </div>
+        <button class="btn spaced" :disabled="settingsBusy" @click="saveProfile">保存资料</button>
+      </section>
+
+      <section class="card">
+        <h2>手机接续原会话</h2>
+        <label class="session-consent"><input id="desktop-intervene-consent" type="checkbox" v-model="desktopInterveneConsent" />允许手机直接接续电脑原会话，沿用电脑配置的模型、工具和权限执行。</label>
+        <p class="sub spaced">默认开启。关闭后，手机上只能查看原会话正文，不能就地继续；派生会话和创建独立任务不受影响。接续时如需审批，仍需在电脑确认。</p>
+        <p class="sub">接续记录只保存在当前浏览器；退出登录会清除该设置。</p>
+      </section>
+
+      <section class="card">
+        <h2>渠道计价</h2>
+        <p class="sub">按「渠道倍率 × 基准费用 + 月固定费」估算（y = kx + b）；实际账单以渠道为准，这里是估算。</p>
+        <div v-if="pricingStatus" class="status">{{ pricingStatus }}</div>
+        <div v-if="pricingBusy" class="sub">正在读取渠道…</div>
+        <div v-if="deviceProviders.length" class="provider-panel">
+          <div class="provider-panel-head">
+            <strong>{{ sessionDeviceName || '当前电脑' }}</strong>
+            <span>CC Switch · {{ deviceProviders.length }} 个供应商 · {{ providerKeyCount() }} 个有 Key</span>
+            <button type="button" class="text-btn" :disabled="deviceProvidersBusy" @click="refreshDeviceProviders">{{ deviceProvidersBusy ? '同步中…' : '刷新' }}</button>
+          </div>
+          <div class="provider-default">
+            <label>未配置的默认倍率</label>
+            <input type="number" min="0" step="0.01" v-model.number="providerDefaultMultiplier" inputmode="decimal" />
+            <button class="btn" :disabled="pricingBusy" @click="applyDefaultMultiplierToProviders">一键应用</button>
+          </div>
+          <p class="sub">历史用量没有供应商标记，无法回溯归属；只对之后的新样本生效。</p>
+          <div v-for="provider in deviceProviders" :key="provider.app_type + provider.provider_id"
+            class="provider-card" :class="{ current: provider.is_current }">
+            <span class="provider-avatar" :data-app="provider.app_type">{{ providerInitial(provider.name) }}</span>
+            <div class="provider-body">
+              <div class="provider-name">
+                <strong>{{ provider.name }}</strong>
+                <span v-if="provider.is_current" class="provider-badge current">当前</span>
+                <span v-if="isOfficialProvider(provider)" class="provider-badge">官方</span>
+              </div>
+              <div class="provider-sub">{{ providerSubtitle(provider) }}</div>
+            </div>
+            <div class="provider-side">
+              <span class="provider-meta">{{ provider.has_key ? '有 Key' : '无 Key' }} · ×{{ provider.cost_multiplier }}</span>
+              <button type="button" class="text-btn" :disabled="pricingBusy" @click="createChannelFromProvider(provider)">设置计价</button>
+            </div>
+          </div>
+        </div>
+        <div v-if="pricingChannels.length" class="pricing-channels">
+          <button v-for="channel in pricingChannels" :key="channel.id" type="button" class="text-btn"
+            :class="{ on: pricingSelected === channel.id }" @click="selectPricingChannel(channel.id)">{{ channel.name }}</button>
+        </div>
+        <template v-else-if="!pricingBusy">
+          <p class="sub">还没有渠道。下面是从本月用量里检测到的来源，选一个直接设置倍率：</p>
+          <div v-if="pricingSources.length" class="pricing-channels">
+            <button v-for="source in pricingSources" :key="source.key" type="button" class="text-btn"
+              :disabled="pricingBusy" @click="createChannelFromSource(source)">{{ pricingSourceLabel(source) }} · {{ source.samples }} 条</button>
+          </div>
+          <p v-else class="sub">本月还没有可识别的来源，可以手动新建一个渠道。</p>
+        </template>
+
+        <div v-if="pricingSelected" class="pricing-editor">
+          <div class="field">
+            <label>渠道默认倍率</label>
+            <input type="number" min="0" step="0.01" v-model.number="pricingMultiplier" inputmode="decimal" />
+          </div>
+          <div class="field">
+            <label>{{ pricingMonthLabel }}固定费（美元/月）</label>
+            <input type="number" min="0" step="0.01" v-model.number="pricingFee" inputmode="decimal" />
+          </div>
+          <p class="sub">示例：100 × {{ pricingMultiplier }} + {{ pricingFee }} = {{ pricingPreview }} 美元/月。仅作公式示意，不是当月账单。</p>
+          <div class="actions spaced">
+            <button class="btn" :disabled="pricingBusy" @click="saveChannelMultiplier">保存倍率</button>
+            <button class="btn" :disabled="pricingBusy" @click="saveChannelFee">保存月固定费</button>
+          </div>
+          <p class="sub">倍率默认从下一个整点生效；月固定费按北京自然月、每个渠道只计一次。</p>
+
+          <details class="pricing-exceptions">
+            <summary>渠道管理</summary>
+            <div class="field">
+              <label>新名称</label>
+              <input v-model="channelNameDraft" maxlength="80" :placeholder="pricingChannels.find(channel => channel.id === pricingSelected)?.name || '渠道名称'" />
+            </div>
+            <div class="actions spaced">
+              <button class="btn" :disabled="pricingBusy || !channelNameDraft.trim()" @click="renameChannel">改名</button>
+              <button class="text-btn danger-text" :disabled="pricingBusy" @click="archiveChannel">归档渠道</button>
+            </div>
+            <p class="sub">归档后不再新建规则，历史估算和规则保留。</p>
+          </details>
+
+          <details class="pricing-exceptions">
+            <summary>模型例外（{{ pricingModelRules.length }}）</summary>
+            <p class="sub">精确模型规则优先于渠道默认倍率，采用替代而不是相乘。</p>
+            <div v-for="rule in pricingModelRules" :key="rule.id" class="diag-row">
+              <span>{{ rule.model }}</span>
+              <span>× {{ rule.multiplier }}</span>
+              <button type="button" class="text-btn" :disabled="pricingBusy" @click="closeChannelRule(rule)">停用</button>
+            </div>
+            <div class="field">
+              <label>新增例外</label>
+              <input v-model="newModelName" maxlength="120" placeholder="精确模型名，例如 gpt-6.1-sol" />
+            </div>
+            <div class="field">
+              <label>例外倍率</label>
+              <input type="number" min="0" step="0.01" v-model.number="newModelMultiplier" inputmode="decimal" />
+            </div>
+            <button class="btn" :disabled="pricingBusy" @click="addModelRule">添加例外</button>
+          </details>
+
+          <details class="pricing-exceptions">
+            <summary>关联电脑与来源（{{ channelMappingsForSelected.length }}）</summary>
+            <p class="sub">把某台电脑的某个来源映射到该渠道；未关联的用量在用量页显示为“未归属渠道”。</p>
+            <div v-for="mapping in channelMappingsForSelected" :key="mapping.id" class="diag-row">
+              <span>{{ deviceNameById(mapping.device_id) }} · {{ mapping.source || '任意来源' }}<template v-if="mapping.provider"> · {{ mapping.provider }}</template></span>
+              <button type="button" class="text-btn" :disabled="pricingBusy" @click="removeChannelMapping(mapping)">移除</button>
+            </div>
+            <div class="field">
+              <label>电脑</label>
+              <select v-model="newMappingDevice">
+                <option value="">任意电脑</option>
+                <option v-for="device in devices" :key="device.id" :value="device.id">{{ device.name || '未命名电脑' }}</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>来源</label>
+              <select v-model="newMappingSource">
+                <option value="codex">codex</option>
+                <option value="claude">claude</option>
+                <option value="nextcowork">nextcowork</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Provider（可空）</label>
+              <input v-model="newMappingProvider" maxlength="80" placeholder="留空表示任意 provider" />
+            </div>
+            <button type="button" class="btn" :disabled="pricingBusy" @click="addChannelMapping">添加关联</button>
+          </details>
+        </div>
+
+        <details class="pricing-exceptions">
+          <summary>手动新建渠道</summary>
+          <div class="field">
+            <label for="newChannelName">渠道名称</label>
+            <input id="newChannelName" v-model="newChannelName" maxlength="80" placeholder="例如：某中转站 / 我的 API" />
+          </div>
+          <button class="btn" :disabled="pricingBusy" @click="createChannel">新建渠道</button>
+        </details>
+      </section>
+
+      <section v-if="isAdmin" class="card">
+        <h2>管理员 · 邀请码</h2>
+        <p class="sub">邀请码一次性使用，默认 30 天过期。</p>
+        <button class="btn spaced" :disabled="settingsBusy" @click="generateInvite">{{ settingsBusy ? '处理中…' : '生成邀请码' }}</button>
+        <pre v-if="inviteResult" class="result">邀请码（仅显示这一次）：
+{{ inviteResult.code }}
+
+有效期至：{{ inviteResult.expires_at }}</pre>
+      </section>
+    </section>
+  </main>
+
+  <main v-else>
+    <div class="login">
+      <h2>{{ authMode === 'signup' ? '注册' : '登录' }}</h2>
+      <p>{{ authMode === 'signup' ? '用一次性邀请码创建账号。' : '用账号登录，密码只用于登录验证。' }}</p>
+      <div v-if="authMode === 'signup'" class="field">
+        <label for="inviteCode">邀请码</label>
+        <input id="inviteCode" v-model="inviteCode" autocomplete="off" placeholder="输入一次性邀请码" />
+      </div>
+      <div v-if="authMode === 'signup'" class="field">
+        <label for="displayNameSignup">显示名称</label>
+        <input id="displayNameSignup" v-model="displayName" maxlength="80" placeholder="例如：家里用户" />
+      </div>
+      <div class="field">
+        <label for="email">邮箱</label>
+        <input id="email" v-model="email" type="email" inputmode="email" autocomplete="username" placeholder="you@example.com" />
+      </div>
+      <div class="field">
+        <label for="password">密码</label>
+        <input id="password" v-model="password" type="password" autocomplete="current-password" />
+      </div>
+      <div class="error" v-if="error">{{ error }}</div>
+      <button class="primary" :disabled="busy" @click="submitAuth">{{ busy ? '处理中…' : (authMode === 'signup' ? '注册并登录' : '登录') }}</button>
+      <button class="text-btn login-switch" @click="authMode = authMode === 'signup' ? 'signin' : 'signup'">{{ authMode === 'signup' ? '已有账号？去登录' : '还没有账号？用邀请码注册' }}</button>
+    </div>
+  </main>
+
+  <nav class="tabs" v-if="signedIn">
+    <button :class="{ on: tab === 'usage' }" @click="switchTab('usage')">用量</button>
+    <button :class="{ on: tab === 'task' }" @click="switchTab('task')">任务</button>
+    <button :class="{ on: tab === 'chat' }" @click="switchTab('chat')">对话</button>
+    <button :class="{ on: tab === 'settings' }" @click="switchTab('settings')">设置</button>
+  </nav>
+</div>
+
+<script src="vue.global.prod.js"></script>
+<script src="markdown.js"></script>
+<script src="session-phone.js"></script>
+<script src="session-workspace.js"></script>
+<script src="pricing-rules.js"></script>
+<script src="pricing-settings.js"></script>
+<script>
+const SUPABASE = 'https://jjxkggytywtttzckptfs.supabase.co';
+const KEY = 'sb_publishable_0bNIG826A1kt5CMU09Ying_sYDv4vZd';
+const { createApp } = Vue;
+
+createApp({
+  data() {
+    return {
+      ...PhoneSessions.data(),
+      ...PhoneWorkspace.data(),
+      ...(typeof PricingSettings !== 'undefined' ? PricingSettings.data() : {}),
+      email: localStorage.getItem('nc_email') || '',
+      password: '',
+      authMode: 'signin',
+      inviteCode: '',
+      displayName: localStorage.getItem('nc_display_name') || '',
+      accessToken: null,
+      sessionEpoch: 0,
+      error: '',
+      signedIn: false,
+      busy: false,
+      tab: 'usage',
+      days: 7,
+      rows: [],
+      status: '',
+      rate: 6.68,
+      limitCny: Number(localStorage.getItem('nc_limit') || 50),
+      byClient: [],
+      byProvider: [],
+      taskRoots: ['D:\\IOS', 'D:\\VsProject'],
+      taskPrompt: '',
+      taskCwd: localStorage.getItem('nc_cwd') || 'D:\\IOS',
+      taskStatus: '',
+      taskResult: '',
+      taskBusy: false,
+      messages: [],
+      chatInput: '',
+      chatStatus: '',
+      chatBusy: false,
+      routes: [],
+      models: [],
+      chatRoute: localStorage.getItem('nc_route') || '',
+      chatModel: localStorage.getItem('nc_model') || '',
+      catalogStatus: '',
+      settingsBusy: false,
+      settingsStatus: '',
+      desktopInterveneConsent: localStorage.getItem('nc_desktop_intervene') !== '0',
+      devices: [],
+      isAdmin: false,
+      inviteResult: null,
+      newDeviceName: '',
+      issuedDevice: null,
+      projectUrl: SUPABASE,
+      verifyingDevice: '',
+      deviceChecks: {},
+      deviceCheckTimes: {},
+      sessionReadChecks: {},
+      actions: [
+        { key: 'chatgpt', label: '打开 ChatGPT' },
+        { key: 'ccswitch', label: '打开 CC Switch' },
+        { key: 'nextcowork', label: '打开 NextCoWork' },
+        { key: 'opencode', label: '打开 OpenCode' }
+      ]
+    };
+  },
+
+  computed: {
+    ...PhoneWorkspace.computed,
+    ...(typeof PricingSettings !== 'undefined' ? PricingSettings.computed : {}),
+    todayCost() { return this.sum(this.since(0), this.since(0)); },
+    todayCny() { return this.todayCost * this.rate; },
+    last30Cny() { return this.last30 * this.rate; },
+    isOverLimit() { return this.limitCny > 0 && this.todayCny >= this.limitCny; },
+    todayTokens() { return this.tokens(this.since(0), this.since(0)); },
+    last30() { return this.sum(this.since(29), this.since(0)); },
+    yesterdayCost() { return this.sum(this.since(1), this.since(1)); },
+    yesterdayTokens() { return this.tokens(this.since(1), this.since(1)); },
+    inRange() { const from = this.since(this.days - 1); return this.rows.filter(r => r.day >= from); },
+    todayChangeText() { return this.changeText(this.todayCost, this.yesterdayCost); },
+    todayChangeClass() { return this.changeClass(this.todayCost, this.yesterdayCost); },
+    tokenChangeText() { return this.changeText(this.todayTokens, this.yesterdayTokens); },
+    tokenChangeClass() { return this.changeClass(this.todayTokens, this.yesterdayTokens); },
+    changePct() {
+      const before = this.yesterdayCost;
+      if (!before) return null;
+      return Math.round((this.todayCost / before - 1) * 100);
+    },
+    headline() {
+      if (this.status === '正在同步…') return '正在读取用量…';
+      if (!this.rows.length) return '还没有数据。启动电脑上的后台程序后，这里会自动出现。';
+      let text = `今天 ¥${this.money(this.todayCny)}`;
+      const pct = this.changePct;
+      if (pct === null) text += '，昨天没有可比的用量';
+      else if (pct === 0) text += '，和昨天持平';
+      else if (pct > 0) text += `，比昨天多 ${pct}%`;
+      else text += `，比昨天少 ${-pct}%`;
+      if (this.limitCny > 0) text += this.isOverLimit ? `，已经超过你设的 ¥${this.limitCny} 提醒线` : `，在你设的 ¥${this.limitCny} 以内`;
+      return text + '。';
+    },
+    pageTitle() { return { usage: '用量', task: '任务', chat: '对话', settings: '设置' }[this.tab] || '用量面板'; },
+    primaryDevice() {
+      const list = [...this.devices].sort((a, b) => (Date.parse(b.last_seen || '') || 0) - (Date.parse(a.last_seen || '') || 0));
+      return list.find(device => !device.revoked_at) || list[0] || null;
+    },
+    otherDevices() { const primary = this.primaryDevice; return this.devices.filter(device => device !== primary); },
+    sessionSteps() { return ['准备电脑', '选会话', '确认草稿', '执行与结果']; },
+    sessionStep() {
+      if (!this.sessionDevice) return 1;
+      if (this.sessionDraft || this.sessionSubmitted || this.sessionResultRequest || this.sessionCanRecover) return 4;
+      if (this.sessionSetupBlocked) return 1;
+      if (this.sessionPreview) return 3;
+      return this.sessionListReady ? 2 : 1;
+    },
+    sessionCanChangeDevice() {
+      return !this.sessionBusy && !this.taskBusy && this.sessionDraft?.state !== 'draft';
+    },
+    sessionDeviceName() {
+      const device = this.sessionDevices.find(item => item.id === this.sessionDevice);
+      return device ? (device.name || device.id) : '';
+    },
+    primaryDeviceTitle() {
+      if (!this.primaryDevice) return '电脑';
+      return this.deviceBadgeClass(this.primaryDevice) === 'ok' ? '最近在线的电脑' : '最近上报的电脑';
+    },
+
+  },
+
+  watch: {
+    limitCny(value) { localStorage.setItem('nc_limit', String(value || 0)); },
+    taskCwd(value) { localStorage.setItem('nc_cwd', value); },
+    chatRoute(value) { localStorage.setItem('nc_route', value || ''); },
+    chatModel(value) { localStorage.setItem('nc_model', value || ''); },
+    desktopInterveneConsent(value) { localStorage.setItem('nc_desktop_intervene', value ? '1' : '0'); }
+  },
+
+  mounted() {
+    window.addEventListener('resize', () => this.draw());
+    this.loadRate();
+    this.restore();
+  },
+
+  methods: {
+    ...PhoneSessions.methods,
+    ...PhoneWorkspace.methods,
+    ...(typeof PricingSettings !== 'undefined' ? PricingSettings.methods : {}),
+    formatSessionResultExpiry(value) {
+      const label = this.formatDeviceLastSeen(value);
+      return label.startsWith('最后上报 ') ? label.slice('最后上报 '.length) : '页面标注的期限';
+    },
+    formatDeviceLastSeen(value) {
+      if (!value) return '还没收到过消息';
+      const time = new Date(value);
+      if (!Number.isFinite(time.getTime())) return '上报时间不可用';
+      const parts = new Intl.DateTimeFormat('zh-CN', {
+        timeZone: 'Asia/Shanghai', year: 'numeric', month: 'numeric', day: 'numeric',
+        hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+      }).formatToParts(time);
+      const fields = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+      return `最后上报 ${fields.month} 月 ${fields.day} 日 ${fields.hour}:${fields.minute}（北京时间）`;
+    },
+    stateOf(text) {
+      if (!text) return '';
+      if (/(失败|超时|不可|无法|未收到|不确定|过期|不符|未通过|拒绝)/.test(text)) return 'fail';
+      if (/(完成|通过|已保存|已读取|已创建|已取消|已停用)/.test(text)) return 'ok';
+      return 'pending';
+    },
+    deviceBadgeClass(device) {
+      if (!device || device.revoked_at) return 'pending';
+      const age = Date.now() - Date.parse(device.last_seen || '');
+      return Number.isFinite(age) && age >= 0 && age <= 10 * 60000 ? 'ok' : 'pending';
+    },
+    deviceBadgeText(device) {
+      if (!device) return '';
+      if (device.revoked_at) return '已停用';
+      return this.deviceBadgeClass(device) === 'ok' ? '在线' : '离线';
+    },
+    sessionTitle(id) {
+      const row = this.sessionRows.find(item => item.sourceThreadId === id);
+      return row?.name || '已选会话';
+    },
+    switchTab(name) {
+      this.tab = name;
+      if (name === 'usage') { this.$nextTick(() => this.draw()); if (!this.channelEstimates) this.loadChannelEstimates(); }
+      if (name === 'task' && !this.sessionDevice) { this.loadSessionDevices(); }
+      if (name === 'chat') { this.loadCatalog(); }
+      if (name === 'settings') { this.loadSettings(); this.loadChannelPricing(); }
+    },
+
+    dayString(offset) { const d = new Date(); d.setDate(d.getDate() - offset); return d.toISOString().slice(0, 10); },
+    since(offset) { return this.dayString(offset); },
+    localDay(iso) { const d = new Date(iso); const pad = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; },
+
+    sum(from, to) { return this.rows.filter(r => r.day >= from && r.day <= to).reduce((t, r) => t + (r.priced ? Number(r.cost_usd) : 0), 0); },
+    tokens(from, to) { return this.rows.filter(r => r.day >= from && r.day <= to).reduce((t, r) => t + Number(r.input_tokens) + Number(r.output_tokens), 0); },
+    money(v) { return Number(v || 0).toFixed(2); },
+    compact(v) { if (v >= 1e6) return (v / 1e6).toFixed(2) + 'M'; if (v >= 1e3) return (v / 1e3).toFixed(1) + 'K'; return String(Math.round(v)); },
+    changeText(now, before) { if (!before) return '较昨日 —'; const pct = Math.round((now / before - 1) * 100); return `较昨日 ${pct >= 0 ? '+' : ''}${pct}%`; },
+    changeClass(now, before) { if (!before) return ''; return now >= before ? 'up' : 'down'; },
+
+    async auth(grant, body) {
+      const response = await fetch(`${SUPABASE}/auth/v1/token?grant_type=${grant}`, {
+        method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error_description || data.msg || data.message || '登录失败');
+      return data;
+    },
+
+    async restore() {
+      const token = localStorage.getItem('nc_refresh');
+      if (!token) return;
+      try {
+        const data = await this.auth('refresh_token', { refresh_token: token });
+        this.applySession(data);
+        await this.load();
+      } catch { localStorage.removeItem('nc_refresh'); }
+    },
+
+    async signIn() {
+      this.busy = true; this.error = '';
+      try {
+        const data = await this.auth('password', { email: this.email.trim(), password: this.password });
+        this.password = '';
+        localStorage.setItem('nc_email', this.email.trim());
+        this.applySession(data);
+        await this.load();
+      } catch (exception) { this.error = exception.message; }
+      finally { this.busy = false; }
+    },
+
+    async submitAuth() {
+      if (this.authMode === 'signup') {
+        this.busy = true; this.error = '';
+        try {
+          await fetch(`${SUPABASE}/functions/v1/account`, {
+            method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ operation: 'signup', invite_code: this.inviteCode.trim(), email: this.email.trim(), password: this.password, display_name: this.displayName.trim() })
+          }).then(async response => { const data = await response.json(); if (!response.ok) throw new Error(data.error || '注册失败'); });
+          this.authMode = 'signin';
+          const data = await this.auth('password', { email: this.email.trim(), password: this.password });
+          this.password = ''; this.inviteCode = ''; this.applySession(data); await this.load();
+        } catch (exception) { this.error = exception.message; }
+        finally { this.busy = false; }
+        return;
+      }
+      await this.signIn();
+    },
+
+    applySession(data) {
+      this.sessionEpoch += 1;
+      this.accessToken = data.access_token;
+      localStorage.setItem('nc_refresh', data.refresh_token);
+      this.signedIn = true;
+    },
+
+    signOut() {
+      this.sessionEpoch += 1;
+      if (this.clearWorkspaceRuntime) this.clearWorkspaceRuntime();
+      if (this.resetPhoneSessions) this.resetPhoneSessions();
+      localStorage.removeItem('nc_session_receipt');
+      localStorage.removeItem('nc_session_result');
+      localStorage.removeItem('nc_session_workspace');
+      ['nc_refresh', 'nc_email', 'nc_display_name', 'nc_route', 'nc_model', 'nc_cwd', 'nc_limit', 'nc_desktop_intervene'].forEach(key => localStorage.removeItem(key));
+      this.accessToken = null; this.signedIn = false;
+      window.location.reload();
+    },
+
+    headers() { return { apikey: KEY, Authorization: `Bearer ${this.accessToken}`, 'Content-Type': 'application/json' }; },
+
+    async accountRequest(body, method = 'POST') {
+      const response = await fetch(`${SUPABASE}/functions/v1/account`, { method, headers: this.headers(), body: method === 'GET' ? undefined : JSON.stringify(body) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || `设置请求失败 (${response.status})`);
+      return data;
+    },
+
+    async loadSettings() {
+      if (!this.accessToken) return;
+      const epoch = this.sessionEpoch;
+      try {
+        const profile = await this.accountRequest({ operation: 'profile', read: true });
+        if (epoch !== this.sessionEpoch) return;
+        if (profile && profile.display_name !== undefined) { this.displayName = profile.display_name || ''; localStorage.setItem('nc_display_name', this.displayName); }
+        this.isAdmin = profile?.is_admin === true;
+        const devices = await this.accountRequest({ operation: 'devices' }, 'POST');
+        if (epoch !== this.sessionEpoch) return;
+        this.devices = devices;
+      } catch (exception) { if (epoch === this.sessionEpoch) this.settingsStatus = exception.message; }
+    },
+
+    async saveProfile() {
+      this.settingsBusy = true; this.settingsStatus = '';
+      try { await this.accountRequest({ operation: 'profile', display_name: this.displayName }); localStorage.setItem('nc_display_name', this.displayName); this.settingsStatus = '已保存'; }
+      catch (exception) { this.settingsStatus = exception.message; }
+      finally { this.settingsBusy = false; }
+    },
+
+    async generateInvite() {
+      this.settingsBusy = true; this.inviteResult = null; this.settingsStatus = '';
+      try { this.inviteResult = await this.accountRequest({ operation: 'create_invite', days: 30, label: '' }); this.settingsStatus = '邀请码已生成；请安全转交给注册用户。'; }
+      catch (exception) { this.settingsStatus = exception.message; }
+      finally { this.settingsBusy = false; }
+    },
+
+    async bindDevice() {
+      const name = this.newDeviceName.trim();
+      if (!name) { this.settingsStatus = '请先填写电脑名称。'; return; }
+      this.settingsBusy = true; this.issuedDevice = null; this.settingsStatus = '';
+      try { this.issuedDevice = await this.accountRequest({ operation: 'bind_device', name }); this.newDeviceName = ''; this.settingsStatus = '电脑已添加；请立即保存安装口令并配置后台程序。'; await this.loadSettings(); }
+      catch (exception) { this.settingsStatus = exception.message; }
+      finally { this.settingsBusy = false; }
+    },
+
+    async issueToken(device) {
+      this.settingsBusy = true; this.issuedDevice = null; this.settingsStatus = '';
+      try { const data = await this.accountRequest({ operation: 'issue_device_token', device_id: device.id }); this.issuedDevice = data; this.settingsStatus = '新的安装口令只显示这一次，请立即更新电脑上的后台程序配置。'; await this.loadSettings(); }
+      catch (exception) { this.settingsStatus = exception.message; }
+      finally { this.settingsBusy = false; }
+    },
+
+    async verifyInstallation(device) {
+      const epoch = this.sessionEpoch;
+      const owner = this.userId();
+      if (!owner || device.revoked_at || this.verifyingDevice) return;
+      this.verifyingDevice = device.id;
+      let commandDeadline = null;
+      const setStatus = (message) => { if (epoch === this.sessionEpoch) this.deviceChecks[device.id] = message; };
+      const read = async (path, options = {}) => {
+        if (epoch !== this.sessionEpoch) throw new Error('登录状态已变化，请重新验收');
+        const controller = new AbortController();
+        const timeout = commandDeadline ? Math.max(1, Math.min(15000, commandDeadline - Date.now())) : 15000;
+        const timer = setTimeout(() => controller.abort(), timeout);
+        try {
+          const response = await fetch(`${SUPABASE}/rest/v1/${path}`, { ...options, signal: controller.signal, headers: { ...this.headers(), ...(options.headers || {}) } });
+          const data = await response.json();
+          if (!response.ok) throw new Error('安装检查失败，请确认网页已登录后重试。');
+          if (epoch !== this.sessionEpoch) throw new Error('登录状态已变化，请重新验收');
+          return data;
+        } catch (exception) {
+          if (exception.name === 'AbortError') throw new Error('安装检查超时，请确认电脑联网、后台程序正在运行，再重试。');
+          throw exception;
+        } finally { clearTimeout(timer); }
+      };
+      try {
+        setStatus('正在检查电脑是否在线…');
+        const filter = `id=eq.${encodeURIComponent(device.id)}&owner=eq.${encodeURIComponent(owner)}`;
+        const rows = await read(`devices?${filter}&select=id,last_seen,revoked_at`);
+        const age = Date.now() - Date.parse(rows[0]?.last_seen || '');
+        if (!rows.length || rows[0].revoked_at || !Number.isFinite(age) || age < -60000 || age > 10 * 60000) throw new Error('电脑在线检查未通过。请打开电脑上的用量后台程序，稍后重试。');
+        setStatus('正在检查电脑能否收到网页的请求，并核对用量记录…');
+        const samples = await read(`usage_samples?device_id=eq.${encodeURIComponent(device.id)}&owner=eq.${encodeURIComponent(owner)}&select=input_tokens,output_tokens,cache_read_tokens,cache_write_tokens&or=(input_tokens.gt.0,output_tokens.gt.0,cache_read_tokens.gt.0,cache_write_tokens.gt.0)&limit=1`);
+        const created = await read('commands', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ owner, device_id: device.id, action: 'ping', payload: {} }) });
+        if (!created[0]?.id) throw new Error('连接检查请求发送失败，请重试。');
+        commandDeadline = Date.now() + 45000;
+        let pong = false;
+        for (let i = 0; i < 45 && Date.now() < commandDeadline; i++) {
+          await new Promise(resolve => setTimeout(resolve, 1000));
+          const result = await read(`commands?id=eq.${encodeURIComponent(created[0].id)}&device_id=eq.${encodeURIComponent(device.id)}&owner=eq.${encodeURIComponent(owner)}&select=status,result`);
+          if (result[0]?.status === 'failed') throw new Error('电脑未通过连接检查，请确认电脑上的用量后台程序已更新。');
+          if (result[0]?.status === 'done') {
+            if (result[0].result !== 'pong') throw new Error('电脑的回复与检查请求不符，请确认电脑上的用量后台程序已更新。');
+            pong = true; break;
+          }
+        }
+        if (!pong) throw new Error('等待电脑回复超时，请确认电脑联网、后台程序正在运行，再重试。');
+        const hasUsage = samples.some(row => ['input_tokens', 'output_tokens', 'cache_read_tokens', 'cache_write_tokens'].some(key => Number(row[key]) > 0));
+        setStatus(hasUsage ? '安装检查通过。电脑已连通，已有用量记录。' : '电脑已连通。还没有用量记录，正常使用电脑上的 AI 工具后再查看。');
+      } catch (exception) { setStatus(exception.message); }
+      finally { if (epoch === this.sessionEpoch) { this.verifyingDevice = ''; this.deviceCheckTimes[device.id] = new Date().toISOString(); } }
+    },
+
+    formatCheckTime(value) {
+      const time = new Date(value); if (!value || Number.isNaN(time.getTime())) return '';
+      const pad = n => String(n).padStart(2, '0');
+      return `${pad(time.getMonth() + 1)}-${pad(time.getDate())} ${pad(time.getHours())}:${pad(time.getMinutes())}:${pad(time.getSeconds())}`;
+    },
+
+    async checkSessionRead(device) {
+      const owner = this.userId();
+      if (!owner || !device?.id || this.sessionReadChecks[device.id]?.state === 'checking') return;
+      const epoch = this.sessionEpoch;
+      this.sessionReadChecks[device.id] = { state: 'checking', text: '正在读取会话列表…', at: new Date().toISOString() };
+      try {
+        const reply = await this.workspaceCommand('list', {}, device.id);
+        if (epoch !== this.sessionEpoch) return;
+        const count = Array.isArray(reply?.data?.sessions) ? reply.data.sessions.length : 0;
+        const mapped = reply?.status === 'listed'
+          ? (count ? { state: 'ok', text: `会话读取正常，返回 ${count} 条` }
+                   : { state: 'empty', text: '会话读取正常，但列表为空（电脑上没有可读会话）' })
+          : reply?.status === 'disabled' ? { state: 'off', text: '手机端会话读取已关闭（需在电脑 Agent 配置中开启）' }
+          : reply?.status === 'failed' ? { state: 'error', text: `读取失败${reply?.code ? '（' + reply.code + '）' : ''}` }
+          : reply?.status === 'expired' ? { state: 'error', text: '请求已过期，请重试' }
+          : { state: 'unknown', text: `没有收到电脑回执（${reply?.status || '无回复'}）` };
+        this.sessionReadChecks[device.id] = { ...mapped, at: new Date().toISOString() };
+      } catch (exception) {
+        if (epoch === this.sessionEpoch)
+          this.sessionReadChecks[device.id] = { state: 'unknown', text: `没有收到电脑回执（${exception.message || '请求失败'}）`, at: new Date().toISOString() };
+      }
+    },
+
+    async revokeDevice(device) {
+      if (!confirm(`确定停用${device.name ? '「' + device.name + '」' : ''}？停用后不再上报，已有用量保留。`)) return;
+      this.settingsBusy = true; this.settingsStatus = '';
+      if (this.issuedDevice?.device_id === device.id) this.issuedDevice = null;
+      delete this.deviceChecks[device.id];
+      try { await this.accountRequest({ operation: 'revoke_device', device_id: device.id }); this.settingsStatus = '电脑已停用'; await this.loadSettings(); }
+      catch (exception) { this.settingsStatus = exception.message; }
+      finally { this.settingsBusy = false; }
+    },
+
+    async load() {
+      if (!this.accessToken) return;
+      const epoch = this.sessionEpoch;
+      this.status = '正在同步…';
+      try {
+        const from = this.dayString(180);
+        const url = `${SUPABASE}/rest/v1/usage_daily?select=day,source,provider,model,input_tokens,output_tokens,cost_usd,priced&day=gte.${from}&order=day.desc&limit=600`;
+        const response = await fetch(url, { headers: this.headers() });
+        if (epoch !== this.sessionEpoch) return;
+        if (!response.ok) throw new Error(`读取失败 (${response.status})`);
+        const data = await response.json();
+        if (epoch !== this.sessionEpoch) return;
+        this.rows = data.map(r => ({ ...r, day: this.localDay(r.day), dayText: this.localDay(r.day).slice(5), priced: r.priced !== false, cny: (Number(r.cost_usd) || 0) * this.rate }));
+        this.buildBreakdowns();
+        this.status = '';
+        this.$nextTick(() => this.draw());
+        if (this.tab === 'usage' && !this.channelEstimates) this.loadChannelEstimates();
+      } catch (exception) { if (epoch === this.sessionEpoch) this.status = exception.message; }
+    },
+
+    refreshAll() { this.load(); },
+    setDays(n) { this.days = n; this.$nextTick(() => this.draw()); },
+
+    async loadRate() {
+      try {
+        const cached = JSON.parse(localStorage.getItem('nc_rate') || 'null');
+        if (cached && Date.now() - cached.at < 12 * 3600 * 1000) { this.rate = cached.rate; this.reprice(); return; }
+        const data = await (await fetch('https://open.er-api.com/v6/latest/USD')).json();
+        const rate = data && data.rates && data.rates.CNY;
+        if (rate > 0) { this.rate = rate; localStorage.setItem('nc_rate', JSON.stringify({ rate, at: Date.now() })); this.reprice(); }
+      } catch { /* 离线时用上次的汇率 */ }
+    },
+
+    reprice() { this.rows.forEach(r => { r.cny = (Number(r.cost_usd) || 0) * this.rate; }); this.buildBreakdowns(); },
+
+    buildBreakdowns() {
+      const from = this.since(29);
+      const rows = this.rows.filter(r => r.day >= from && r.priced);
+      const group = keyOf => {
+        const totals = new Map();
+        rows.forEach(r => { const key = keyOf(r) || '未知'; totals.set(key, (totals.get(key) || 0) + Number(r.cost_usd)); });
+        const whole = [...totals.values()].reduce((a, b) => a + b, 0) || 1;
+        return [...totals.entries()].sort((a, b) => b[1] - a[1]).map(([name, usd]) => ({ name, usd, cny: usd * this.rate, share: usd / whole }));
+      };
+      this.byClient = group(r => r.source);
+      this.byProvider = group(r => r.provider);
+    },
+
+    draw() {
+      const canvas = this.$refs.chart;
+      if (!canvas) return;
+      const ratio = window.devicePixelRatio || 1;
+      const width = canvas.clientWidth, height = canvas.clientHeight;
+      canvas.width = width * ratio; canvas.height = height * ratio;
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+
+      const days = [];
+      for (let i = this.days - 1; i >= 0; i--) days.push(this.dayString(i));
+      const values = days.map(day => this.rows.filter(r => r.day === day).reduce((t, r) => t + (r.priced ? Number(r.cost_usd) : 0), 0) * this.rate);
+
+      const style = getComputedStyle(document.body);
+      const ink = style.getPropertyValue('--text').trim() || '#09090b';
+      const line = style.getPropertyValue('--line').trim() || '#e4e4e7';
+      const muted = style.getPropertyValue('--muted').trim() || '#71717a';
+      const max = Math.max(0.01, ...values), pad = 26;
+      const x = i => pad + (i * (width - pad * 2)) / Math.max(1, days.length - 1);
+      const y = v => height - 22 - (v / max) * (height - 44);
+
+      ctx.strokeStyle = line; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(pad, height - 22); ctx.lineTo(width - pad, height - 22); ctx.stroke();
+
+      if (values.some(v => v > 0)) {
+        ctx.beginPath();
+        values.forEach((v, i) => (i === 0 ? ctx.moveTo(x(i), y(v)) : ctx.lineTo(x(i), y(v))));
+        ctx.strokeStyle = ink; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke();
+
+        ctx.fillStyle = ink;
+        ctx.beginPath(); ctx.arc(x(values.length - 1), y(values[values.length - 1]), 3, 0, Math.PI * 2); ctx.fill();
+      }
+
+      ctx.fillStyle = muted; ctx.font = '12px -apple-system, sans-serif';
+      ctx.textAlign = 'left'; ctx.fillText(days[0].slice(5), pad, height - 6);
+      ctx.textAlign = 'right'; ctx.fillText('¥' + max.toFixed(2), width - pad, 12);
+    },
+
+    userId() {
+      try {
+        const part = this.accessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+        return JSON.parse(atob(part.padEnd(part.length + (4 - part.length % 4) % 4, '='))).sub;
+      } catch { return null; }
+    },
+
+    async deviceId() {
+      const devices = await (await fetch(`${SUPABASE}/rest/v1/devices?select=id&revoked_at=is.null&order=last_seen.desc&limit=1`, { headers: this.headers() })).json();
+      if (!devices.length) throw new Error('还没有电脑报过到。启动后台程序后会自动出现。');
+      return devices[0].id;
+    },
+
+    async send(action) {
+      if (this.busy) return;
+      const epoch = this.sessionEpoch;
+      this.busy = true; this.status = `正在让电脑执行「${action}」…`;
+      try {
+        const id = await this.sendCommand(action, {});
+        if (epoch !== this.sessionEpoch) return;
+        const row = await this.waitFor(id, 15);
+        if (epoch !== this.sessionEpoch) return;
+        this.status = row.result || (row.status === 'done' ? '完成' : '失败');
+      } catch (exception) { if (epoch === this.sessionEpoch) this.status = exception.message; }
+      finally { if (epoch === this.sessionEpoch) this.busy = false; }
+    },
+
+    async sendCommand(action, payload, target) {
+      const owner = this.userId();
+      if (!owner) throw new Error('登录信息里没有用户 id');
+      const device = target || await this.deviceId();
+      const created = await (await fetch(`${SUPABASE}/rest/v1/commands`, {
+        method: 'POST',
+        headers: { ...this.headers(), Prefer: 'return=representation' },
+        body: JSON.stringify({ owner, device_id: device, action, payload })
+      })).json();
+      if (!Array.isArray(created) || !created.length) throw new Error('命令没有写进去');
+      return created[0].id;
+    },
+
+    async waitFor(id, seconds) {
+      for (let i = 0; i < seconds; i++) {
+        await new Promise(r => setTimeout(r, 1000));
+        const rows = await (await fetch(`${SUPABASE}/rest/v1/commands?id=eq.${id}&select=status,result`, { headers: this.headers() })).json();
+        const row = rows[0];
+        if (!row) continue;
+        if (row.status === 'done' || row.status === 'failed') return row;
+      }
+      throw new Error('等太久了，agent 可能没在线');
+    },
+
+    async sendTask() {
+      const epoch = this.sessionEpoch;
+      const prompt = this.taskPrompt.trim();
+      if (!this.sessionDevice) { this.taskStatus = '先选择一台电脑'; return; }
+      if (!prompt) { this.taskStatus = '先写任务内容'; return; }
+      this.taskBusy = true; this.taskResult = ''; this.taskStatus = '已发送，等待电脑执行…';
+      try {
+        const id = await this.sendCommand('codex_task', { prompt, cwd: this.taskCwd }, this.sessionDevice);
+        if (epoch !== this.sessionEpoch) return;
+        for (let i = 0; i < 300; i++) {
+          await new Promise(r => setTimeout(r, 2000));
+          if (epoch !== this.sessionEpoch) return;
+          const rows = await (await fetch(`${SUPABASE}/rest/v1/commands?id=eq.${id}&select=status,result`, { headers: this.headers() })).json();
+          const row = rows && rows[0];
+          if (!row) continue;
+          if (row.status === 'done' || row.status === 'failed') {
+            this.taskStatus = row.status === 'done' ? '完成' : '失败';
+            this.taskResult = row.result || '';
+            return;
+          }
+          this.taskStatus = `运行中… 已等 ${(i + 1) * 2} 秒`;
+        }
+        this.taskStatus = '等太久了（10 分钟），先看看电脑那边';
+      } catch (exception) { if (epoch === this.sessionEpoch) this.taskStatus = exception.message; }
+      finally { if (epoch === this.sessionEpoch) this.taskBusy = false; }
+    },
+
+    // The provider decides which models exist: ask the function, not a hard-coded list.
+    async loadCatalog() {
+      if (!this.accessToken) return;
+      const epoch = this.sessionEpoch;
+      this.catalogStatus = '正在读模型列表…';
+      try {
+        const query = this.chatRoute ? `?route=${encodeURIComponent(this.chatRoute)}` : '';
+        const response = await fetch(`${SUPABASE}/functions/v1/chat${query}`, { headers: this.headers() });
+        if (epoch !== this.sessionEpoch) return;
+        if (!response.ok) {
+          const detail = await response.text();
+          this.catalogStatus = response.status === 404
+            ? 'chat 函数还没部署（Supabase → Edge Functions）'
+            : `读不到模型列表（${response.status}）：${detail.slice(0, 120)}`;
+          return;
+        }
+        const data = await response.json();
+        if (epoch !== this.sessionEpoch) return;
+        this.routes = data.routes || [];
+        if (data.route) this.chatRoute = data.route;
+        this.models = data.models || [];
+        if (this.models.length && !this.models.includes(this.chatModel)) this.chatModel = this.models[0];
+        this.catalogStatus = this.models.length ? '' : '这个供应商没回模型列表，直接手填模型名。';
+      } catch {
+        if (epoch === this.sessionEpoch) this.catalogStatus = '连不上 chat 函数（大概还没部署）';
+      }
+    },
+
+    async sendChat() {
+      const text = this.chatInput.trim();
+      if (!text || this.chatBusy) return;
+      if (!this.chatModel) { this.chatStatus = '先选个模型'; return; }
+      this.chatInput = '';
+      this.chatStatus = '';
+      this.messages.push({ role: 'user', content: text });
+      const reply = { role: 'assistant', content: '' };
+      this.messages.push(reply);
+      this.chatBusy = true;
+      try {
+        const response = await fetch(`${SUPABASE}/functions/v1/chat`, {
+          method: 'POST',
+          headers: this.headers(),
+          body: JSON.stringify({
+            route: this.chatRoute || undefined,
+            model: this.chatModel,
+            messages: this.messages.filter(m => m.content).map(m => ({ role: m.role, content: m.content }))
+          })
+        });
+
+        if (!response.ok) {
+          const detail = await response.text();
+          throw new Error(response.status === 404
+            ? 'chat 函数还没部署（Supabase → Edge Functions）'
+            : `HTTP ${response.status}：${detail.slice(0, 160)}`);
+        }
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop();
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed.startsWith('data:')) continue;
+            const data = trimmed.slice(5).trim();
+            if (!data || data === '[DONE]') continue;
+            try {
+              const json = JSON.parse(data);
+              const delta = json.choices && json.choices[0] && json.choices[0].delta && json.choices[0].delta.content;
+              if (delta) reply.content += delta;
+            } catch { /* 注释行或非 JSON 事件 */ }
+          }
+        }
+        if (!reply.content) reply.content = '（空回复）';
+      } catch (exception) {
+        // A missing function fails the CORS preflight, which the browser reports as "Failed to fetch".
+        const message = exception instanceof TypeError
+          ? '连不上 chat 函数（大概还没部署：Supabase → Edge Functions）'
+          : exception.message;
+        reply.content = reply.content || `出错了：${message}`;
+        this.chatStatus = message;
+      } finally { this.chatBusy = false; }
+    }
+  }
+}).mount('#app');
+</script>
+<script>
+// Reset only a viewport scale jump that happens after a form control receives focus.
+(() => {
+  const viewport = document.querySelector('meta[name="viewport"]');
+  if (!viewport) return;
+  const preferredViewport = viewport.content;
+  const visualViewport = window.visualViewport;
+  let pointerScale = 1;
+  let pointerAt = 0;
+  let focusScale = 1;
+  let focusAt = 0;
+  let recovering = false;
+  let adjustedForFocus = false;
+  const editableSelector = 'input, textarea, select';
+
+  function standaloneMode() {
+    return navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+  }
+
+  function isEditable(element) {
+    return element instanceof HTMLElement && element.matches(editableSelector);
+  }
+
+  function resetUnexpectedFocusZoom() {
+    if (!standaloneMode() || recovering || adjustedForFocus || !isEditable(document.activeElement)) return;
+    if (Date.now() - focusAt > 1500) return;
+    const scale = visualViewport?.scale ?? 1;
+    if (scale <= focusScale * 1.08) return;
+
+    recovering = true;
+    const stableScale = Math.min(Math.max(focusScale, 0.5), 5);
+    viewport.content = `width=device-width, initial-scale=${stableScale}, viewport-fit=cover`;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      adjustedForFocus = true;
+      recovering = false;
+    }));
+  }
+
+  function releaseFocusZoomLimit() {
+    window.setTimeout(() => {
+      if (isEditable(document.activeElement) || !adjustedForFocus) return;
+      viewport.content = `width=device-width, initial-scale=${focusScale}, viewport-fit=cover`;
+      requestAnimationFrame(() => {
+        viewport.content = preferredViewport;
+        adjustedForFocus = false;
+        focusAt = 0;
+        pointerAt = 0;
+      });
+    }, 80);
+  }
+
+  document.addEventListener('pointerdown', (event) => {
+    if (!isEditable(event.target)) return;
+    pointerScale = visualViewport?.scale ?? 1;
+    pointerAt = Date.now();
+  }, true);
+  document.addEventListener('focusin', (event) => {
+    if (!isEditable(event.target)) return;
+    focusScale = Date.now() - pointerAt < 1500 ? pointerScale : (visualViewport?.scale ?? 1);
+    focusAt = Date.now();
+    window.setTimeout(resetUnexpectedFocusZoom, 80);
+  });
+  document.addEventListener('focusout', releaseFocusZoomLimit);
+  visualViewport?.addEventListener('resize', resetUnexpectedFocusZoom, { passive: true });
+})();
+</script>
+<script>
+// The shell only: offline the page still opens, the numbers themselves need the network.
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+</script>
+</body>
+</html>
